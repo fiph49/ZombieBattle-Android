@@ -2472,9 +2472,18 @@
     const gun=box3D(g,.43,1.28,-.35,.16,.16,.95,mat3D(0x202832,.45,.65)); gun.rotation.x=-.04; g.userData.gun=gun;
     return g;
   }
+  function disposeObject3D(root) {
+    if (!root) return;
+    const geometries = new Set(), materials = new Set();
+    root.traverse(node => {
+      if (node.geometry && !geometries.has(node.geometry)) { geometries.add(node.geometry); node.geometry.dispose(); }
+      const list = Array.isArray(node.material) ? node.material : (node.material ? [node.material] : []);
+      for (const material of list) if (!materials.has(material)) { materials.add(material); material.dispose(); }
+    });
+  }
   function rebuildPlayerModel3D() {
     if (!scene3D || !player3D) return;
-    const old=player3D; const pos=old.position.clone(); scene3D.remove(old);
+    const old=player3D; const pos=old.position.clone(); scene3D.remove(old); disposeObject3D(old);
     player3D=makePlayerModel3D(state.playerSkin || 'military'); player3D.position.copy(pos); scene3D.add(player3D);
     muzzleLight3D=new THREE.PointLight(0xffc15a,0,5); muzzleLight3D.position.set(.5,1.4,-1.2); player3D.add(muzzleLight3D);
   }
@@ -2506,7 +2515,7 @@
 
   function rebuildMap3D() {
     if(!scene3D) return;
-    if(mapGroup3D){ scene3D.remove(mapGroup3D); mapGroup3D.traverse(o=>{if(o.isMesh){o.geometry?.dispose(); if(Array.isArray(o.material))o.material.forEach(m=>m.dispose()); else o.material?.dispose();}}); }
+    if(mapGroup3D){ scene3D.remove(mapGroup3D); disposeObject3D(mapGroup3D); }
     mapGroup3D=new THREE.Group(); scene3D.add(mapGroup3D);
     const map=state.currentMap||'village';
     const tree=(x,z,scale=1)=>{
@@ -2604,7 +2613,7 @@
   }
   function sync3DObjects(collection, source, createFn, positionFn, scaleFn) {
     const alive=new Set(source);
-    for(const [obj,mesh] of collection){ if(!alive.has(obj)){scene3D.remove(mesh);mesh.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material){if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material.dispose();}});collection.delete(obj);} }
+    for(const [obj,mesh] of collection){ if(!alive.has(obj)){scene3D.remove(mesh);disposeObject3D(mesh);collection.delete(obj);} }
     for(const obj of source){
       let mesh=collection.get(obj);
       if(!mesh){ mesh=createFn(obj); collection.set(obj,mesh); scene3D.add(mesh); }
@@ -2669,7 +2678,7 @@
       }
       if (progress >= 1) {
         state.grenadeFx = null;
-        if (grenadeMesh3D) { scene3D.remove(grenadeMesh3D); grenadeMesh3D.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material.dispose)o.material.dispose();}}); grenadeMesh3D=null; }
+        if (grenadeMesh3D) { scene3D.remove(grenadeMesh3D); disposeObject3D(grenadeMesh3D); grenadeMesh3D=null; }
       }
     }
     // Вспышка обновляется независимо от полёта, поэтому гарантированно удаляется.
@@ -2693,9 +2702,9 @@
       // Небольшие дождевые частицы через прозрачные линии.
       if(!scene3D.userData.rain){const geo=new THREE.BufferGeometry();const arr=[];for(let i=0;i<160;i++)arr.push((Math.random()-.5)*35,Math.random()*18,-Math.random()*70);geo.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));const rain=new THREE.Points(geo,new THREE.PointsMaterial({color:0xb8dcff,size:.045,transparent:true,opacity:.6}));scene3D.add(rain);scene3D.userData.rain=rain;}
       const a=scene3D.userData.rain.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-.24;if(y<0)y=17;a.setY(i,y);}a.needsUpdate=true;
-    } else if(scene3D.userData.rain){scene3D.remove(scene3D.userData.rain);scene3D.userData.rain=null;}
+    } else if(scene3D.userData.rain){scene3D.remove(scene3D.userData.rain);disposeObject3D(scene3D.userData.rain);scene3D.userData.rain=null;}
     const aliveAnimals=new Set(state.animals);
-    for(const [animal,mesh] of animalMeshes3D){if(!aliveAnimals.has(animal)){scene3D.remove(mesh);animalMeshes3D.delete(animal);}}
+    for(const [animal,mesh] of animalMeshes3D){if(!aliveAnimals.has(animal)){scene3D.remove(mesh);disposeObject3D(mesh);animalMeshes3D.delete(animal);}}
     for(const animal of state.animals){let mesh=animalMeshes3D.get(animal);if(!mesh){mesh=makeAnimal3D(animal);animalMeshes3D.set(animal,mesh);scene3D.add(mesh);}mesh.position.set(animal.x,.02,-16.5);mesh.rotation.y=Math.PI/2;}
     renderer3D.render(scene3D,camera3D);
   }
