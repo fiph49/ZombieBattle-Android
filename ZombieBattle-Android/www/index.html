@@ -910,7 +910,7 @@
     state.npcEncounterPending = !!profile.npcEncounterPending;
     state.campUnlocked = !!profile.campUnlocked;
     state.npcCampEncounterPending = !!profile.npcCampEncounterPending;
-    state.campStory = profile.campStory && typeof profile.campStory === "object" ? {medic:Math.max(0,Math.min(2,Number(profile.campStory.medic)||0)),supplier:Math.max(0,Math.min(2,Number(profile.campStory.supplier)||0)),guard:Math.max(0,Math.min(2,Number(profile.campStory.guard)||0)),finale:Math.max(0,Math.min(1,Number(profile.campStory.finale)||0))} : {medic:0,supplier:0,guard:0,finale:0};
+    state.campStory = profile.campStory && typeof profile.campStory === "object" ? {medic:Math.max(0,Math.min(2,Number(profile.campStory.medic)||0)),supplier:Math.max(0,Math.min(2,Number(profile.campStory.supplier)||0)),guard:Math.max(0,Math.min(2,Number(profile.campStory.guard)||0)),finale:Math.max(0,Math.min(2,Number(profile.campStory.finale)||0))} : {medic:0,supplier:0,guard:0,finale:0};
     state.lane = Math.max(0, Math.min(2, Number(profile.lane) || 0));
     state.spawnQueue = Math.max(0, Number(profile.spawnQueue) || 0);
     state.spawnTimer = Math.max(0, Number(profile.spawnTimer) || 0.4);
@@ -1753,7 +1753,7 @@
     if(!state.campStory)state.campStory={medic:0,supplier:0,guard:0,finale:0};let count=0;
     for(const id of ['medic','supplier','guard']){const n=CAMP_STORY[id],stage=state.campStory[id]||0;count+=stage;const e=document.getElementById(n.statusId);if(e)e.textContent=stage>=2?'История завершена':n.quests[stage].title+' • '+(n.quests[stage].done()?'готово':'задание');}
     const unlocked=count===6,v=document.getElementById('campVolodyaBtn');if(v)v.style.display=unlocked?'block':'none';
-    const vs=document.getElementById('campVolodyaStatus');if(vs)vs.textContent=state.campStory.finale?'Глава завершена':'Сигнал на 50-й волне';
+    const vs=document.getElementById('campVolodyaStatus');if(vs)vs.textContent=state.campStory.finale>=2?'Глава завершена':state.campStory.finale===1?'Ждёт 50-ю волну':'Новая сюжетная глава';
     const sum=document.getElementById('campStorySummary');if(sum)sum.textContent=unlocked?(state.campStory.finale?'Все истории пройдены. Северный сигнал принят.':'Все жители помогли лагерю. Володя хочет обсудить радиосигнал.'):'Выполнено заданий лагеря: '+count+'/6. Поговори с каждым выжившим.';
   }
   function checkCampStoryProgress(){
@@ -2706,18 +2706,18 @@
 </html>
 );}}
     const all=['medic','supplier','guard'].every(id=>state.campStory[id]>=2);
-    if(all&&!state.campStory.finale&&state.wave>=50){state.campStory.finale=1;state.money+=2500;state.hasArmor=true;state.grenades=Math.min(3,state.grenades+3);showToast('📻 Северный сигнал принят! +2500$, броня и гранаты.');}
+    if(all&&state.campStory.finale===1&&state.wave>=50){state.campStory.finale=2;state.money+=2500;state.hasArmor=true;state.grenades=Math.min(3,state.grenades+3);showToast('📻 Северный сигнал принят! +2500$, броня и гранаты.');}
     renderCampStory();updateHUD();saveProgress();
   }
   function startCampDialogue(id){
     checkCampStoryProgress();const final=id==='volodya';if(final&&!['medic','supplier','guard'].every(n=>state.campStory[n]>=2))return;
     const stage=final?state.campStory.finale:state.campStory[id];let lines,task;
-    if(final){lines=stage?[['Володя','Сигнал ответил! На севере есть убежище. Теперь у лагеря появилась надежда.'],['Игрок','Нам пора готовиться к дороге.'],['Володя','Так и сделаем. Это только начало нашей истории.']]:CAMP_FINALE;task=stage?'Глава завершена. Награда уже получена.':'Задание: дойди до 50-й волны. Награда: 2500$, броня и гранаты.';}
+    if(final){lines=stage>=2?[['Володя','Сигнал ответил! На севере есть убежище. Теперь у лагеря появилась надежда.'],['Игрок','Нам пора готовиться к дороге.'],['Володя','Так и сделаем. Это только начало нашей истории.']]:CAMP_FINALE;task=stage>=2?'Глава завершена. Награда уже получена.':stage===1?'Задание принято: дойди до 50-й волны. Награда: 2500$, броня и гранаты.':'Новая глава: поговори с Володей о радиосигнале. Дальше нужно будет дойти до 50-й волны.';}
     else{const n=CAMP_STORY[id];if(stage>=2){lines=[[n.name,'Ты уже сделал для лагеря очень много. Благодаря тебе у нас появился шанс на будущее.']];task='Все задания этого персонажа выполнены.';}else{lines=n.dialogues[stage];const q=n.quests[stage];task='Задание: '+q.title+'. '+q.desc+' Награда: '+q.reward+'$ и припасы.';}}
     activeCampDialogue={id,lines,index:0};document.getElementById('campNpcTitle').textContent=final?'Старик Володя':CAMP_STORY[id].name;document.getElementById('campNpcTask').textContent=task;showCampDialogueLine();document.getElementById('campNpcDialogueModal').classList.add('active');
   }
   function showCampDialogueLine(){const l=activeCampDialogue.lines[activeCampDialogue.index];document.getElementById('campNpcSpeaker').textContent=l[0];document.getElementById('campNpcLine').textContent=l[1];document.getElementById('campNpcNextBtn').textContent=activeCampDialogue.index===activeCampDialogue.lines.length-1?'ЗАВЕРШИТЬ':'ДАЛЬШЕ';}
-  function advanceCampDialogue(){if(activeCampDialogue.index<activeCampDialogue.lines.length-1){activeCampDialogue.index++;showCampDialogueLine();return;}document.getElementById('campNpcDialogueModal').classList.remove('active');checkCampStoryProgress();saveProgress();}
+  function advanceCampDialogue(){if(activeCampDialogue.index<activeCampDialogue.lines.length-1){activeCampDialogue.index++;showCampDialogueLine();return;}document.getElementById('campNpcDialogueModal').classList.remove('active');if(activeCampDialogue.id==='volodya'&&state.campStory.finale===0){state.campStory.finale=1;showToast('📻 Задание принято: дождись 50-й волны!');}checkCampStoryProgress();saveProgress();}
   document.getElementById('campMedicBtn').addEventListener('click',()=>startCampDialogue('medic'));
   document.getElementById('campSupplierBtn').addEventListener('click',()=>startCampDialogue('supplier'));
   document.getElementById('campGuardBtn').addEventListener('click',()=>startCampDialogue('guard'));
