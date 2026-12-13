@@ -2856,7 +2856,23 @@
       state.paused = true;
       state.gameOver = false;
       updateHUD();
-      openLobby();
+      if (state.pendingChestReward > 0) {
+        document.getElementById('chestDesc').textContent = `Босс повержен! В сундуке оказалось ${state.pendingChestReward}$!`;
+        chestModal.classList.add('active');
+      } else if (state.waveCompleted) {
+        if (state.wave >= state.maxWaves) {
+          state.gameOver = true;
+          document.getElementById('endTitle').textContent = '🏆 ПОБЕДА!';
+          document.getElementById('endDesc').textContent = 'Ты прошёл все 100 волн и зачистил дорогу от зомби!';
+          endModal.classList.add('active');
+        } else {
+          waveModal.classList.add('active');
+          document.getElementById('waveTitle').textContent = `Волна ${state.wave} пройдена!`;
+          document.getElementById('waveDesc').textContent = `Награда за зомби сейчас: ${getZombieReward(state.wave + 1)}$. Можешь заглянуть в магазин перед боем.`;
+        }
+      } else {
+        openLobby();
+      }
       saveProgress();
     }
   };
