@@ -876,6 +876,7 @@
       equippedWeapon: state.equippedWeapon, fireRateLevel: state.fireRateLevel, playerSkin: state.playerSkin || 'military', lane: state.lane,
       spawnQueue: state.spawnQueue, spawnTimer: state.spawnTimer,
       enemies: state.enemies, bossSpawnedThisWave: state.bossSpawnedThisWave,
+      waveCompleted: !!state.waveCompleted,
       pendingChestReward: state.pendingChestReward,
       timeIndex: state.timeIndex, weatherIndex: state.weatherIndex, currentMap: state.currentMap || 'village',
       ownedMaps: state.ownedMaps, zombieKills: state.zombieKills, questFlags: state.questFlags, questsUnlocked: state.questsUnlocked, npcIntroDone: state.npcIntroDone, npcEncounterPending: state.npcEncounterPending, campUnlocked:state.campUnlocked, npcCampEncounterPending:state.npcCampEncounterPending, campStory:state.campStory,campStoryAccepted:state.campStoryAccepted
@@ -917,6 +918,7 @@
     state.spawnTimer = Math.max(0, Number(profile.spawnTimer) || 0.4);
     state.enemies = Array.isArray(profile.enemies) ? profile.enemies : [];
     state.bossSpawnedThisWave = !!profile.bossSpawnedThisWave;
+    state.waveCompleted = !!profile.waveCompleted;
     state.pendingChestReward = Math.max(0, Number(profile.pendingChestReward) || 0);
     state.timeIndex = Math.max(0, Math.min(TIME_CYCLES.length - 1, Number(profile.timeIndex) || 0));
     state.weatherIndex = Math.max(0, Math.min(WEATHERS.length - 1, Number(profile.weatherIndex) || 0));
@@ -927,10 +929,11 @@
       if (state.checkpointWave > 1 && state.wave >= state.checkpointWave) state.wave = state.checkpointWave;
       state.enemies = [];
       state.bullets = [];
+      state.waveCompleted = false;
       setupWave(state.wave);
-    } else if (state.spawnQueue <= 0 && state.enemies.length === 0 && state.pendingChestReward <= 0) {
+    } else if (!state.waveCompleted && state.spawnQueue <= 0 && state.enemies.length === 0 && state.pendingChestReward <= 0) {
       // В старых/прерванных сохранениях могла остаться пустая очередь.
-      // Перезапускаем текущую волну, чтобы игрок не застревал без зомби.
+      // Завершённые волны отмечаются отдельно и не запускаются повторно.
       setupWave(state.wave);
     }
     return true;
@@ -1016,6 +1019,7 @@
     spawnQueue: 0,
     spawnTimer: 0,
     bossSpawnedThisWave: false,
+    waveCompleted: false,
     pendingChestReward: 0,
     timeIndex: 0,
     weatherIndex: 0,
@@ -1074,8 +1078,16 @@
   function closeLobbyAndContinue() {
     if (!lobbyActive) return;
     lobbyActive = false; lobbyScreen.classList.remove('active'); document.body.classList.remove('lobby-open');
-    state.paused = false; updateHUD(); saveProgress();
-    showToast(`▶ Продолжаем с волны ${state.wave}!`);
+    if (state.waveCompleted) {
+      state.paused = true;
+      waveModal.classList.add('active');
+      document.getElementById('waveTitle').textContent = `Волна ${state.wave} пройдена!`;
+      document.getElementById('waveDesc').textContent = `Награда за зомби сейчас: ${getZombieReward(state.wave + 1)}$. Можешь заглянуть в магазин перед боем.`;
+    } else {
+      state.paused = false;
+      showToast(`▶ Продолжаем с волны ${state.wave}!`);
+    }
+    updateHUD(); saveProgress();
   }
 
   let toastTimer = null;
@@ -1167,6 +1179,7 @@
 
   function setupWave(waveNum) {
     state.wave = waveNum;
+    state.waveCompleted = false;
     // Фиксируем баланс на старте волны: при поражении награды этой волны сгорят.
     state.waveStartMoney = state.money;
     state.enemies = [];
@@ -1398,7 +1411,7 @@
     localStorage.setItem(STORAGE_NICK_KEY, playerNick);
     const restored = loadProgress(playerNick);
     if (!restored) setupWave(1);
-    updateLeaderboard(playerNick, restored ? state.wave - 1 : 0);
+    updateLeaderboard(playerNick, restored ? state.wave - (state.waveCompleted ? 0 : 1) : 0);
     nickModal.classList.remove('active');
     state.paused = true;
     updateHUD();
@@ -1406,6 +1419,17 @@
     if (state.pendingChestReward > 0) {
       document.getElementById('chestDesc').textContent = `Босс повержен! В сундуке оказалось ${state.pendingChestReward}$!`;
       chestModal.classList.add('active');
+    } else if (state.waveCompleted) {
+      if (state.wave >= state.maxWaves) {
+        state.gameOver = true;
+        document.getElementById('endTitle').textContent = '🏆 ПОБЕДА!';
+        document.getElementById('endDesc').textContent = 'Ты прошёл все 100 волн и зачистил дорогу от зомби!';
+        endModal.classList.add('active');
+      } else {
+        waveModal.classList.add('active');
+        document.getElementById('waveTitle').textContent = `Волна ${state.wave} пройдена!`;
+        document.getElementById('waveDesc').textContent = `Награда за зомби сейчас: ${getZombieReward(state.wave + 1)}$. Можешь заглянуть в магазин перед боем.`;
+      }
     } else { openLobby(); }
   }
 
@@ -1452,6 +1476,17 @@
       if (state.pendingChestReward > 0) {
         document.getElementById('chestDesc').textContent = `Босс повержен! В сундуке оказалось ${state.pendingChestReward}$!`;
         chestModal.classList.add('active');
+      } else if (state.waveCompleted) {
+        if (state.wave >= state.maxWaves) {
+          state.gameOver = true;
+          document.getElementById('endTitle').textContent = '🏆 ПОБЕДА!';
+          document.getElementById('endDesc').textContent = 'Ты прошёл все 100 волн и зачистил дорогу от зомби!';
+          endModal.classList.add('active');
+        } else {
+          waveModal.classList.add('active');
+          document.getElementById('waveTitle').textContent = `Волна ${state.wave} пройдена!`;
+          document.getElementById('waveDesc').textContent = `Награда за зомби сейчас: ${getZombieReward(state.wave + 1)}$. Можешь заглянуть в магазин перед боем.`;
+        }
       } else { openLobby(); }
     } else {
       playerNick = '';
@@ -1940,10 +1975,14 @@
   });
 
   function checkWaveCompletion() {
+    // Не открываем повторно окно уже завершённой волны.
+    if (waveModal.classList.contains('active') || endModal.classList.contains('active')) return;
     // На каждой десятой волне сначала обязательно появляется босс.
     // Не показываем окно завершения, пока босс не был вызван и не побеждён.
     if (state.wave % 10 === 0 && !state.bossSpawnedThisWave) return;
     if (state.spawnQueue <= 0 && state.enemies.length === 0 && !chestModal.classList.contains('active')) {
+      state.waveCompleted = true;
+      state.paused = true;
       updateLeaderboard(playerNick, state.wave);
       if (state.wave % 10 === 0 && state.wave < state.maxWaves) {
         state.checkpointWave = Math.max(state.checkpointWave, state.wave + 1);
@@ -2075,6 +2114,9 @@
     if (state.enemies.length > 1 && state.bullets.length > 0) state.enemies.sort((a, c) => a.z - c.z);
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
+      // Проверяем весь путь пули за кадр, а не только её конечную точку.
+      // При ускорении X2 снаряд иначе мог перескочить зомби между кадрами.
+      const previousBulletZ = b.z;
       b.z += b.speed * dt;
       if (b.z > 1.05) {
         state.bullets.splice(i, 1);
@@ -2085,7 +2127,15 @@
       for (let j = 0; j < state.enemies.length; j++) {
         const en = state.enemies[j];
         const hitLane = en.type === 'boss' ? Math.abs(en.lane - b.lane) <= 0.6 : en.lane === b.lane;
-        if (hitLane && Math.abs(en.z - b.z) < 0.065) {
+        // Зомби одновременно движется навстречу пуле. Проверяем пересечение
+        // относительной траектории с учётом перемещения обоих объектов.
+        const enemyNextZ = en.z - (Number(en.speed) || 0) * dt;
+        const relativeStart = en.z - previousBulletZ;
+        const relativeEnd = enemyNextZ - b.z;
+        const hitRadius = en.type === 'boss' ? 0.11 : 0.075;
+        const crossedEnemy = Math.min(relativeStart, relativeEnd) <= hitRadius
+          && Math.max(relativeStart, relativeEnd) >= -hitRadius;
+        if (hitLane && crossedEnemy) {
           en.hp -= b.damage;
           en.hitFlash = 0.1;
           playHitSound();
@@ -2151,6 +2201,12 @@
           d.x = Math.random() * width;
         }
       }
+    }
+
+    // Финальная проверка после всех перемещений и попаданий этого кадра.
+    // Это страхует переход волны от пропущенного события уничтожения врага.
+    if (state.spawnQueue <= 0 && state.enemies.length === 0 && !chestModal.classList.contains('active')) {
+      checkWaveCompletion();
     }
   }
 
