@@ -972,6 +972,10 @@
     list.sort((a, b) => b.waves - a.waves);
     localStorage.setItem(STORAGE_BOARD_KEY, JSON.stringify(list.slice(0, 20)));
     saveLocalBackupSnapshot();
+    // Отправляем лучший результат в общий рейтинг, если облачный аккаунт привязан.
+    if (window.ZombieBattleCloud?.submitLeaderboard) {
+      window.ZombieBattleCloud.submitLeaderboard(waves).catch(err => console.warn('Online leaderboard submit failed', err));
+    }
   }
 
   let state = {
@@ -1453,28 +1457,49 @@
 
   function renderLeaderboard() {
     const container = document.getElementById('leaderList');
-    container.innerHTML = '';
-    const list = getLeaderboard();
-    if (list.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'leader-row';
-      empty.textContent = 'Пока нет игроков, прошедших хотя бы одну волну.';
-      container.appendChild(empty);
-      return;
+    let combined = getLeaderboard();
+    const drawRows = () => {
+      container.innerHTML = '';
+      if (combined.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'leader-row';
+        empty.textContent = 'Пока нет игроков, прошедших хотя бы одну волну.';
+        container.appendChild(empty);
+        return;
+      }
+      combined.sort((a, b) => b.waves - a.waves || a.nick.localeCompare(b.nick));
+      combined = combined.slice(0, 20);
+      combined.forEach((entry, idx) => {
+        const isMe = normalizeNick(entry.nick) === normalizeNick(playerNick);
+        const row = document.createElement('div');
+        row.className = 'leader-row' + (isMe ? ' me' : '');
+        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+        const name = document.createElement('span');
+        name.textContent = `${medal} ${entry.nick} ${isMe ? '(Вы)' : ''}`;
+        const score = document.createElement('span');
+        score.style.color = '#38bdf8';
+        score.textContent = `Пройдено волн: ${entry.waves}`;
+        row.append(name, score);
+        container.appendChild(row);
+      });
+    };
+    drawRows();
+    // Сначала показываем локальный список, затем дополняем его общими онлайн-результатами.
+    if (window.ZombieBattleCloud?.getLeaderboard) {
+      window.ZombieBattleCloud.getLeaderboard().then(online => {
+        const byNick = new Map(combined.map(item => [normalizeNick(item.nick), {...item}]));
+        online.forEach(item => {
+          const nick = String(item.nickname || '').trim();
+          const waves = Math.floor(Number(item.wave));
+          const key = normalizeNick(nick);
+          if (!key || !Number.isFinite(waves) || waves < 1) return;
+          const previous = byNick.get(key);
+          if (!previous || waves > previous.waves) byNick.set(key, {nick, waves});
+        });
+        combined = Array.from(byNick.values());
+        drawRows();
+      }).catch(err => console.warn('Online leaderboard load failed', err));
     }
-    list.forEach((entry, idx) => {
-      const isMe = normalizeNick(entry.nick) === normalizeNick(playerNick);
-      const row = document.createElement('div');
-      row.className = 'leader-row' + (isMe ? ' me' : '');
-      const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
-      const name = document.createElement('span');
-      name.textContent = `${medal} ${entry.nick} ${isMe ? '(Вы)' : ''}`;
-      const score = document.createElement('span');
-      score.style.color = '#38bdf8';
-      score.textContent = `Пройдено волн: ${entry.waves}`;
-      row.append(name, score);
-      container.appendChild(row);
-    });
   }
 
   document.getElementById('leaderBtn').addEventListener('click', () => {
