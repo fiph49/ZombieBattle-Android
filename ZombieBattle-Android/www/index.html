@@ -1770,7 +1770,7 @@
     campReturnToLobby=source==='lobby'; campReturnToWaveModal=source==='story';
     if(source==='story')waveModal.classList.remove('active');
     if(source==='lobby'){lobbyScreen.classList.remove('active');lobbyActive=false;document.body.classList.remove('lobby-open');}
-    state.paused=true;checkCampStoryProgress();renderCampStory();campScreen.classList.add('active');
+    state.paused=true;renderCampStory();campScreen.classList.add('active');
     document.getElementById('survivorsCampBtn').style.display='block';saveProgress();
   }
   function closeSurvivorsCamp(){
@@ -2710,7 +2710,7 @@
     renderCampStory();updateHUD();saveProgress();
   }
   function startCampDialogue(id){
-    checkCampStoryProgress();const final=id==='volodya';if(final&&!['medic','supplier','guard'].every(n=>state.campStory[n]>=2))return;
+    const final=id==='volodya';if(final&&!['medic','supplier','guard'].every(n=>state.campStory[n]>=2))return;
     const stage=final?state.campStory.finale:state.campStory[id];let lines,task;
     if(final){lines=stage>=2?[['Володя','Сигнал ответил! На севере есть убежище. Теперь у лагеря появилась надежда.'],['Игрок','Нам пора готовиться к дороге.'],['Володя','Так и сделаем. Это только начало нашей истории.']]:CAMP_FINALE;task=stage>=2?'Глава завершена. Награда уже получена.':stage===1?'Задание принято: дойди до 50-й волны. Награда: 2500$, броня и гранаты.':'Новая глава: поговори с Володей о радиосигнале. Дальше нужно будет дойти до 50-й волны.';}
     else{const n=CAMP_STORY[id];if(stage>=2){lines=[[n.name,'Ты уже сделал для лагеря очень много. Благодаря тебе у нас появился шанс на будущее.']];task='Все задания этого персонажа выполнены.';}else{lines=n.dialogues[stage];const q=n.quests[stage];task='Задание: '+q.title+'. '+q.desc+' Награда: '+q.reward+'$ и припасы.';}}
