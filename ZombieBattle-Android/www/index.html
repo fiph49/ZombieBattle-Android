@@ -1434,7 +1434,7 @@
 
   function chooseDevice(mode) {
     deviceMode = mode;
-    renderScaleCap = mode === 'mobile' ? 1.1 : 1.5;
+    renderScaleCap = mode === 'mobile' ? 0.9 : 1.5;
     resize();
     document.body.classList.toggle('pc-mode', mode === 'pc');
     document.body.classList.toggle('mobile-mode', mode === 'mobile');
@@ -1995,6 +1995,8 @@
   }
 
   function spawnParticles(x, y, color, count = 8) {
+    const particleLimit = 180;
+    if (state.particles.length + count > particleLimit) state.particles.splice(0, state.particles.length + count - particleLimit);
     for (let i = 0; i < count; i++) {
       state.particles.push({
         x, y,
@@ -2066,6 +2068,7 @@
     if (state.deer) { state.deer.x += state.deer.speed * dt; if (state.deer.x > 1.8) state.deer = null; }
     if(state.damageBoostUntil && now>=state.damageBoostUntil){state.damageBoostUntil=0;updateHUD();}
 
+    if (state.enemies.length > 1 && state.bullets.length > 0) state.enemies.sort((a, c) => a.z - c.z);
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
       b.z += b.speed * dt;
@@ -2075,7 +2078,6 @@
       }
 
       let hit = false;
-      state.enemies.sort((a, c) => a.z - c.z);
       for (let j = 0; j < state.enemies.length; j++) {
         const en = state.enemies[j];
         const hitLane = en.type === 'boss' ? Math.abs(en.lane - b.lane) <= 0.6 : en.lane === b.lane;
@@ -2549,7 +2551,7 @@
       const mobileQuality = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || window.innerWidth < 760;
       renderer3D = new THREE.WebGLRenderer({ antialias: !mobileQuality, alpha: false, powerPreference: 'high-performance' });
       renderer3D.domElement.id = 'threeScene';
-      renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 0.95 : 1.5));
+      renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 0.8 : 1.5));
       renderer3D.setSize(window.innerWidth, window.innerHeight);
       renderer3D.shadowMap.enabled = !mobileQuality;
       renderer3D.shadowMap.type = THREE.PCFShadowMap;
@@ -2567,7 +2569,7 @@
       camera3D.lookAt(0,1,-8);
       scene3D.add(new THREE.HemisphereLight(0xc9e6ff,0x24351e,2.0));
       const sun = new THREE.DirectionalLight(0xffe6bd,2.6);
-      sun.position.set(-12,22,10); sun.castShadow = true;
+      sun.position.set(-12,22,10); sun.castShadow = !mobileQuality;
       sun.shadow.mapSize.set(mobileQuality ? 512 : 768, mobileQuality ? 512 : 768); sun.shadow.camera.left=-18; sun.shadow.camera.right=18; sun.shadow.camera.top=22; sun.shadow.camera.bottom=-22; sun.shadow.camera.near=1; sun.shadow.camera.far=55; sun.shadow.bias=-0.00025;
       scene3D.add(sun);
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat3D(0x294a2c));
@@ -2602,7 +2604,7 @@
   }
   function sync3DObjects(collection, source, createFn, positionFn, scaleFn) {
     const alive=new Set(source);
-    for(const [obj,mesh] of collection){ if(!alive.has(obj)){scene3D.remove(mesh); collection.delete(obj);} }
+    for(const [obj,mesh] of collection){ if(!alive.has(obj)){scene3D.remove(mesh);mesh.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material){if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material.dispose();}});collection.delete(obj);} }
     for(const obj of source){
       let mesh=collection.get(obj);
       if(!mesh){ mesh=createFn(obj); collection.set(obj,mesh); scene3D.add(mesh); }
@@ -2723,13 +2725,25 @@
     showToast(state.speedMultiplier === 2 ? '⏩ Ускорение X2 включено' : '▶ Обычная скорость');
   });
 
+  let lastFrameRender = 0;
+  let mobileFrameMode = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || window.innerWidth < 760;
   function loop(now) {
     if (document.hidden) { lastTime = now; requestAnimationFrame(loop); return; }
+    if (mobileFrameMode && now - lastFrameRender < 32) { requestAnimationFrame(loop); return; }
+    lastFrameRender = now;
     const realDt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     const dt = realDt * (state.speedMultiplier || 1);
-    update(dt);
-    if (threeReady) draw3D(); else draw();
+    try {
+      update(dt);
+      if (threeReady) draw3D(); else draw();
+    } catch (err) {
+      console.error('Game frame failed; switching to 2D fallback.', err);
+      if (renderer3D) { try { renderer3D.dispose(); renderer3D.domElement.remove(); } catch (_) {} renderer3D = null; }
+      threeReady = false;
+      canvas.style.display = 'block';
+      try { draw(); } catch (fallbackError) { console.error('2D fallback failed.', fallbackError); }
+    }
     requestAnimationFrame(loop);
   }
 
@@ -2739,7 +2753,7 @@
   deviceModal.classList.add('active');
 
   // Автосохранение прогресса отдельно для каждого ника.
-  setInterval(() => { saveProgress(); saveLocalBackupSnapshot(); }, 2000);
+  setInterval(() => { saveProgress(); }, 10000);
   window.addEventListener('pagehide', saveProgress);
   window.addEventListener('beforeunload', saveProgress);
   init3D();
