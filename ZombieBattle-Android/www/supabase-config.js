@@ -5,3 +5,7 @@ window.ZB_SUPABASE_CONFIG = {
   url: "",
   publishableKey: ""
 };
+window.ZB_SUPABASE_CONFIG = {
+  url: "https://pemervneneostflgsuqc.supabase.co/rest/v1/",
+  publishableKey: "sb_publishable_OI834q5vUfG7SXlnG1d1Qg_f8k4hKlB"
+};
