@@ -1,0 +1,2619 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Zombie Battle 3D — 100 Волн</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    margin: 0;
+    padding: 0;
+  }
+  body, html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 25%, #1e293b 0%, #080d18 72%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #fff;
+  }
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #threeScene { position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0; pointer-events:none; }
+  #hud {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+    gap: 8px;
+  }
+  .hud-box {
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(7, 13, 27, 0.82));
+    border: 1px solid rgba(148, 193, 255, 0.32);
+    border-radius: 14px;
+    padding: 8px 12px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-size: 13px;
+    line-height: 1.4;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .hud-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+  }
+  .top-btns {
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .icon-btn {
+    border-radius: 14px;
+    width: 54px;
+    height: 54px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: 10px;
+    cursor: pointer;
+  }
+  .icon-btn:active {
+    transform: scale(0.93);
+  }
+  .icon-btn svg {
+    width: 22px;
+    height: 22px;
+    fill: #fff;
+    margin-bottom: 2px;
+  }
+  #shopBtn {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    border: 2px solid #fef3c7;
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.5);
+  }
+  #leaderBtn {
+    background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    border: 2px solid #dbeafe;
+    box-shadow: 0 4px 14px rgba(59, 130, 246, 0.5);
+  }
+  #skinBtn {
+    background: linear-gradient(135deg, #a855f7, #6d28d9);
+    border: 2px solid #f3e8ff;
+    color: #ffffff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    box-shadow: 0 4px 16px rgba(168, 85, 247, 0.65);
+  }
+  #controls {
+    position: fixed;
+    bottom: 18px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .move-group {
+    display: flex;
+    gap: 12px;
+    pointer-events: auto;
+  }
+  .ctrl-btn {
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 2px solid rgba(148, 163, 184, 0.5);
+    color: #fff;
+    font-size: 28px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  .ctrl-btn:active {
+    background: rgba(51, 65, 85, 0.95);
+    transform: scale(0.93);
+  }
+  #fireBtn {
+    pointer-events: auto;
+    width: 136px;
+    height: 76px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #ef4444, #b91c1c);
+    border: 2px solid #fecaca;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    box-shadow: 0 6px 20px rgba(239, 68, 68, 0.55);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  #fireBtn:active {
+    transform: scale(0.94);
+  }
+  #fireBtn.cooldown {
+    opacity: 0.65;
+  }
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 30;
+  }
+  .modal-overlay.active {
+    display: flex;
+  }
+  .modal-card {
+    background: linear-gradient(155deg, #26364f, #101827 78%);
+    border: 2px solid #64748b;
+    border-radius: 18px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 18px;
+    box-shadow: 0 18px 55px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 10px;
+  }
+  .modal-title {
+    font-size: 19px;
+    font-weight: 800;
+  }
+  .close-btn {
+    background: #334155;
+    border: none;
+    color: #fff;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .shop-item {
+    background: linear-gradient(110deg, rgba(15,23,42,0.98), rgba(30,41,59,0.92));
+    border: 1px solid rgba(148,163,184,0.32);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .shop-item-info h4 {
+    font-size: 15px;
+    margin-bottom: 3px;
+  }
+  .shop-item-info p {
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .buy-btn {
+    background: #10b981;
+    border: none;
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-weight: 800;
+    font-size: 13px;
+    min-width: 86px;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(16,185,129,0.22);
+    transition: transform .12s ease, filter .12s ease, box-shadow .12s ease;
+  }
+  .buy-btn:not(:disabled):active { transform: scale(.96); filter: brightness(1.12); }
+  button { -webkit-tap-highlight-color: transparent; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  .buy-btn:disabled {
+    background: #334155;
+    color: #64748b;
+    cursor: not-allowed;
+  }
+  .buy-btn.equipped {
+    background: #3b82f6;
+  }
+  .center-banner {
+    text-align: center;
+  }
+  .center-banner h2 {
+    font-size: 22px;
+    margin-bottom: 10px;
+  }
+  .center-banner p {
+    font-size: 14px;
+    color: #cbd5e1;
+    margin-bottom: 16px;
+    line-height: 1.45;
+  }
+  .nick-input {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 2px solid #475569;
+    background: #0f172a;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 14px;
+    outline: none;
+    text-align: center;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .nick-input:focus {
+    border-color: #3b82f6;
+  }
+  .primary-btn {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(34, 197, 94, 0.4);
+  }
+  .primary-btn:active {
+    transform: scale(0.97);
+  }
+  .leader-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: linear-gradient(110deg, rgba(15,23,42,0.98), rgba(30,41,59,0.92));
+    border: 1px solid rgba(148,163,184,0.32);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .leader-row.me {
+    border-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.15);
+  }
+  #toast {
+    position: fixed;
+    top: 88px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid #f59e0b;
+    color: #fde68a;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 25;
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+    text-align: center;
+    max-width: 90%;
+  }
+  #toast.show { opacity: 1; }
+
+  /* Адаптация интерфейса под разные экраны. */
+  @media (max-width: 700px) {
+    #hud { top: 7px; left: 7px; right: 7px; gap: 5px; }
+    .hud-box { padding: 6px 8px; border-radius: 11px; font-size: 11px; }
+    .icon-btn { width: 47px; height: 47px; border-radius: 12px; font-size: 9px; }
+    .icon-btn svg { width: 19px; height: 19px; }
+    #controls { bottom: max(12px, env(safe-area-inset-bottom)); left: 10px; right: 10px; }
+    .ctrl-btn { width: clamp(58px, 17vw, 72px); height: clamp(58px, 17vw, 72px); }
+    #fireBtn { width: clamp(96px, 30vw, 124px); height: clamp(58px, 18vw, 76px); }
+    .modal-card { max-width: min(420px, 94vw); padding: 15px; }
+  }
+  @media (max-height: 520px) {
+    #controls { bottom: 7px; }
+    .ctrl-btn { width: 54px; height: 54px; }
+    #fireBtn { height: 56px; }
+    .hud-box { padding: 5px 8px; font-size: 10px; }
+  }
+  body.pc-mode #controls { display: none; }
+  body.pc-mode #gameCanvas { cursor: crosshair; }
+  body.mobile-mode #controls { display: flex; }
+  .device-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .device-btn { min-height: 76px; border: 1px solid #64748b; border-radius: 14px; color: white; font-size: 17px; font-weight: 900; background: linear-gradient(145deg,#2563eb,#1e40af); cursor: pointer; }
+  .device-btn:last-child { background: linear-gradient(145deg,#059669,#047857); }
+  .device-btn span { display:block; font-size: 12px; font-weight: 600; opacity: .85; margin-top: 5px; }
+
+  /* Главное лобби: лесная стоянка у костра. */
+  #lobbyScreen { position:fixed; inset:0; z-index:18; display:none; overflow:hidden; align-items:center; justify-content:center; padding:22px; background:linear-gradient(180deg,rgba(5,16,19,.25),rgba(3,10,9,.78)),radial-gradient(ellipse at 50% 70%,#45613a 0%,#1d382b 48%,#101e20 100%); }
+  #lobbyScreen.active { display:flex; }
+  .lobby-stars { position:absolute; inset:0; opacity:.5; background-image:radial-gradient(#fff 1px,transparent 1.5px),radial-gradient(#dbeafe 1px,transparent 1.5px); background-size:87px 91px,137px 121px; background-position:12px 8px,55px 39px; }
+  .lobby-tree { position:absolute; bottom:14%; width:0;height:0;border-left:clamp(48px,8vw,105px) solid transparent;border-right:clamp(48px,8vw,105px) solid transparent;border-bottom:clamp(170px,34vh,330px) solid #10291f;filter:drop-shadow(0 10px 8px #08130f); }
+  .lobby-tree:after { content:"";position:absolute;left:calc(clamp(48px,8vw,105px)*-.42);top:clamp(90px,18vh,170px);width:clamp(16px,2vw,25px);height:75px;background:#392a20; }
+  .lobby-tree.t1{left:-3%;transform:scale(.9)} .lobby-tree.t2{left:15%;transform:scale(.68);border-bottom-color:#183628}.lobby-tree.t3{right:7%;transform:scale(1.05);border-bottom-color:#0b241b}.lobby-tree.t4{right:-8%;transform:scale(.82);border-bottom-color:#173324}
+  .lobby-ground { position:absolute;left:-10%;right:-10%;bottom:-18%;height:43%;border-radius:50% 50% 0 0;background:radial-gradient(ellipse at 50% 10%,#526b3a,#263d2b 62%,#14251e);box-shadow:0 -20px 50px #0b1c16; }
+  .lobby-camp { position:absolute;left:50%;bottom:14%;transform:translateX(-50%);width:min(420px,70vw);height:230px;pointer-events:none; }
+  .lobby-log { position:absolute;left:50%;bottom:14px;width:210px;height:34px;border-radius:20px;background:linear-gradient(#8b6542,#4b3022);transform:translateX(-50%) rotate(-5deg);box-shadow:0 12px 16px #0b140e; }
+  .lobby-log:after { content:"";position:absolute;left:20px;right:20px;top:8px;height:3px;background:#bd8b5b;border-radius:9px; }
+  .lobby-fire { position:absolute;left:50%;bottom:48px;width:80px;height:105px;transform:translateX(-50%);filter:drop-shadow(0 0 18px #ff8c24); }
+  .lobby-flame { position:absolute;bottom:0;left:50%;width:43px;height:78px;transform:translateX(-50%);border-radius:55% 45% 55% 45%;background:linear-gradient(0deg,#ff3d16 5%,#ff9d22 55%,#fff0a6 90%);clip-path:polygon(50% 0,68% 28%,95% 55%,83% 100%,17% 100%,4% 58%,33% 30%);animation:fireFlicker .7s ease-in-out infinite alternate; }
+  .lobby-flame.inner {width:23px;height:48px;background:linear-gradient(#fff5b4,#ffce45 65%,#ff6a1a);animation-delay:-.25s;}
+  @keyframes fireFlicker { from{transform:translateX(-50%) scale(.92) rotate(-4deg)} to{transform:translateX(-50%) scale(1.08) rotate(5deg)} }
+  .lobby-avatar { position:absolute;left:calc(50% - 135px);bottom:42px;width:100px;height:150px;filter:drop-shadow(0 8px 8px #101710); }
+  .lobby-avatar .head {position:absolute;left:37px;top:8px;width:35px;height:39px;border-radius:45% 45% 40% 40%;background:linear-gradient(120deg,#d2a27b,#8b5d43);border:3px solid #26342a;}
+  .lobby-avatar .body {position:absolute;left:23px;top:43px;width:62px;height:58px;border-radius:20px 20px 12px 12px;background:linear-gradient(100deg,#52634b,#263c31);transform:rotate(-8deg);}
+  .lobby-avatar .leg {position:absolute;top:90px;width:45px;height:24px;border-radius:16px;background:#303b32;border:3px solid #17251d;}
+  .lobby-avatar .leg.one{left:9px;transform:rotate(12deg)} .lobby-avatar .leg.two{left:49px;transform:rotate(-14deg)}
+  .lobby-avatar .arm {position:absolute;left:64px;top:54px;width:43px;height:15px;border-radius:12px;background:#52634b;transform:rotate(34deg);transform-origin:left center;}
+  .lobby-content { position:relative;z-index:2;width:min(460px,100%);margin:0 auto 15vh;text-align:center;padding:22px;border:1px solid rgba(220,245,210,.25);border-radius:24px;background:linear-gradient(145deg,rgba(10,25,22,.86),rgba(13,25,21,.72));box-shadow:0 18px 55px #07110dcc, inset 0 1px 0 #ffffff18;backdrop-filter:blur(8px); }
+  .lobby-title {font-size:clamp(27px,5vw,42px);font-weight:1000;letter-spacing:2px;color:#f2e7c9;text-shadow:0 3px 14px #000;}
+  .lobby-subtitle {color:#c4d2b5;margin:7px 0 14px;font-size:14px;}
+  .lobby-wave {display:inline-block;margin:0 0 15px;padding:7px 15px;border-radius:30px;background:#172b20;border:1px solid #718b58;color:#e5efc8;font-weight:800;}
+  .lobby-menu {display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .lobby-menu button,.lobby-continue {border:1px solid #9aab7a;border-radius:13px;min-height:53px;color:#fff;font-size:15px;font-weight:900;cursor:pointer;text-shadow:0 1px 3px #000;box-shadow:0 5px 13px #0005;}
+  .lobby-menu button:nth-child(1){background:linear-gradient(135deg,#9146c9,#54228d)} .lobby-menu button:nth-child(2){background:linear-gradient(135deg,#c58a27,#805016)} .lobby-menu button:nth-child(3){background:linear-gradient(135deg,#337bc0,#1d4779)} .lobby-menu button:nth-child(4){background:linear-gradient(135deg,#536b50,#2d4833)}
+  .lobby-continue {width:100%;margin-top:11px;min-height:62px;font-size:18px;background:linear-gradient(135deg,#2caa68,#17663e);border:2px solid #b7f7c8;box-shadow:0 5px 20px #1c9a5c55;}
+  .lobby-foot {color:#aab9a4;font-size:11px;margin-top:12px;}
+  .quest-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 12px;margin:8px 0;background:rgba(15,23,42,.78);border:1px solid #475569;border-radius:12px;color:#e2e8f0;text-align:left;}
+  .quest-row.done{border-color:#22c55e;background:rgba(20,83,45,.28)}
+  .quest-row small{display:block;color:#94a3b8;margin-top:4px;line-height:1.35}
+  .quest-reward{white-space:nowrap;color:#facc15;font-weight:900}
+  .npc-portrait{width:74px;height:74px;border-radius:50%;margin:0 auto 10px;background:radial-gradient(circle at 50% 32%,#e7c39a 0 25%,transparent 26%),linear-gradient(180deg,#64748b 0 45%,#475569 46% 100%);border:3px solid #cbd5e1;box-shadow:0 4px 18px #0008;position:relative}
+  .npc-portrait:after{content:'〰';position:absolute;left:22px;top:24px;color:#5b3826;font-size:25px;font-weight:900}
+  .grenade-inventory{display:inline-flex;align-items:center;gap:6px;margin-top:5px;padding:5px 10px;border-radius:9px;background:linear-gradient(135deg,rgba(120,53,15,.94),rgba(69,26,3,.94));border:1px solid #fbbf24;color:#fff7d6;font-weight:900;box-shadow:0 2px 9px #0007;}
+  .grenade-inventory b{color:#fde047;font-size:17px;}
+  #lobbyBtn {width:66px;background:linear-gradient(135deg,#0f766e,#115e59);border:2px solid #99f6e4;box-shadow:0 4px 14px #0f766e77;}
+  #survivorsCampBtn{background:linear-gradient(135deg,#a16207,#713f12);border:2px solid #fde68a;}
+  #survivorsCampScreen{position:fixed;inset:0;z-index:25;display:none;overflow:hidden;align-items:center;justify-content:center;padding:18px;background:linear-gradient(180deg,#172b31 0%,#263d32 54%,#17271e 100%);}
+  #survivorsCampScreen.active{display:flex;}
+  .camp-sky{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 70%,#667b4c 0%,transparent 55%),linear-gradient(180deg,#182b3c 0%,#304b48 62%,#263a27 100%);}
+  .camp-tent{position:absolute;bottom:18%;width:180px;height:135px;background:linear-gradient(110deg,#8b6842,#4c3827);clip-path:polygon(50% 0,100% 100%,0 100%);filter:drop-shadow(0 12px 12px #0008);}
+  .camp-tent.one{left:10%;}.camp-tent.two{right:11%;transform:scale(.78);background:linear-gradient(110deg,#64745b,#354334);}
+  .camp-fire{position:absolute;bottom:16%;left:50%;width:35px;height:56px;border-radius:55% 45% 50% 50%;background:linear-gradient(#fff3a5,#ff9b23 60%,#b52c12);filter:drop-shadow(0 0 22px #ff9b23);animation:fireFlicker .7s infinite alternate;}
+  .camp-walker{position:absolute;bottom:13%;width:30px;height:76px;z-index:2;animation:campWalk 9s ease-in-out infinite alternate;filter:drop-shadow(0 4px 5px #0008);}
+  .camp-walker:before{content:'';position:absolute;top:0;left:8px;width:17px;height:18px;border-radius:50%;background:#c99a72;border:2px solid #26352b;}
+  .camp-walker:after{content:'';position:absolute;top:19px;left:3px;width:27px;height:36px;border-radius:8px;background:var(--coat,#52634b);box-shadow:-5px 35px 0 -7px #252b25,7px 35px 0 -7px #252b25;}
+  .camp-walker.w1{left:23%;--coat:#596c50;animation-duration:11s}.camp-walker.w2{left:67%;--coat:#66513d;animation-duration:13s;animation-delay:-4s}.camp-walker.w3{left:42%;bottom:10%;--coat:#455b6c;animation-duration:10s;animation-delay:-7s}
+  @keyframes campWalk{from{transform:translateX(-22px)}to{transform:translateX(65px)}}
+  .camp-panel{position:relative;z-index:4;width:min(520px,96vw);padding:22px;border:1px solid #b6c7a466;border-radius:22px;background:#102019d9;box-shadow:0 18px 55px #0009;text-align:center;backdrop-filter:blur(6px);}
+  .camp-panel h2{color:#f2e7c9;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.camp-panel p{color:#cbd5c0;margin:6px 0 16px;}
+  .camp-people{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:12px 0 18px}.camp-people span{padding:7px 10px;border-radius:10px;background:#263b2c;border:1px solid #667b56;color:#e5efdc;font-size:12px;}
+  body.lobby-open #hud,body.lobby-open #controls {display:none!important;}
+  @media(max-width:600px){#lobbyScreen{padding:10px}.lobby-content{margin:0 0 25vh;padding:16px}.lobby-camp{bottom:8%;transform:translateX(-50%) scale(.78)}.lobby-avatar{left:calc(50% - 110px);transform:scale(.8);transform-origin:bottom}.lobby-menu button{font-size:13px;min-height:49px}}
+  body.lobby-open #hud,body.lobby-open #controls {display:none!important;}
+
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud">
+  <div class="hud-box">
+    <div class="hud-row">👤 <span id="nickVal">Игрок</span> &nbsp;|&nbsp; ❤️ <span id="hpVal">3</span>/3</div>
+    <div class="hud-row">🛡️ <span id="armorVal">Нет</span> &nbsp;|&nbsp; 💵 <span id="moneyVal">0</span>$</div>
+    <div class="hud-row">🔫 Урон: <span id="dmgVal">1</span> (<span id="rofVal">2.1</span>/с)</div>
+    <div class="hud-row grenade-inventory" id="grenadeInventory">💣 Гранаты: <b id="grenadeVal">0</b><span>/3</span></div>
+    <div class="hud-row">🌊 Волна: <span id="waveVal">1</span>/100 &nbsp;|&nbsp; 🧟 <span id="leftVal">0</span></div>
+    <div class="hud-row" style="font-size:11px;color:#93c5fd;" id="envVal">☀️ День • Ясно</div>
+  </div>
+  <div class="top-btns">
+    <button class="icon-btn" id="speedBtn" aria-label="Ускорение игры" style="background:linear-gradient(145deg,#2563eb,#1d4ed8);border:1px solid #93c5fd;">⏩<span id="speedLabel">X1</span></button>
+    <button class="icon-btn" id="lobbyBtn" aria-label="Лобби">🏕️<span>ЛОББИ</span></button>
+    <button class="icon-btn" id="survivorsCampBtn" style="display:none" aria-label="Лагерь выживших">🏕️<span>ЛАГЕРЬ</span></button>
+    <button class="icon-btn" id="leaderBtn" aria-label="Таблица лидеров">
+      <svg viewBox="0 0 24 24"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>
+      ЛИДЕРЫ
+    </button>
+    <button class="icon-btn" id="skinBtn" aria-label="Скины">🎭 СКИНЫ</button>
+    <button class="icon-btn" id="shopBtn" aria-label="Магазин">
+      <svg viewBox="0 0 24 24"><path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1.003 1.003 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/></svg>
+      МАГАЗИН
+    </button>
+  </div>
+</div>
+
+
+<div id="lobbyScreen" aria-label="Лобби игры">
+  <div class="lobby-stars"></div><div class="lobby-tree t1"></div><div class="lobby-tree t2"></div><div class="lobby-tree t3"></div><div class="lobby-tree t4"></div><div class="lobby-ground"></div>
+  <div class="lobby-camp"><div class="lobby-avatar"><div class="head"></div><div class="body"></div><div class="arm"></div><div class="leg one"></div><div class="leg two"></div></div><div class="lobby-log"></div><div class="lobby-fire"><div class="lobby-flame"></div><div class="lobby-flame inner"></div></div></div>
+  <div class="lobby-content">
+    <div class="lobby-title">🏕️ ЛАГЕРЬ ВЫЖИВШИХ</div>
+    <div class="lobby-subtitle">Тихая стоянка в лесу. Передышка перед следующей волной.</div>
+    <div class="lobby-wave" id="lobbyWaveLabel">Текущая волна: 1</div>
+    <div class="lobby-menu">
+      <button id="lobbyMapBtn" style="background:linear-gradient(135deg,#0f766e,#134e4a)">🗺️ КАРТЫ</button>
+      <button id="lobbyQuestsBtn" style="background:linear-gradient(135deg,#a16207,#713f12);display:none">📜 КВЕСТЫ</button>
+      <button id="lobbyCampBtn" style="background:linear-gradient(135deg,#a16207,#713f12);display:none">🏕️ ЛАГЕРЬ ВЫЖИВШИХ</button>
+      <button id="lobbySkinsBtn">🎭 СКИНЫ</button>
+      <button id="lobbyShopBtn">🛒 МАГАЗИН</button>
+      <button id="lobbyLeadersBtn">🏆 ЛИДЕРЫ</button>
+      <button id="lobbyBackupBtn">💾 РЕЗЕРВНАЯ КОПИЯ</button>
+    </div>
+    <button class="lobby-continue" id="lobbyContinueBtn">▶ ПРОДОЛЖИТЬ</button>
+    <div class="lobby-foot">Прогресс сохраняется автоматически в этом браузере.</div>
+  </div>
+</div>
+
+
+<div class="modal-overlay" id="mapModal">
+  <div class="modal-card">
+    <div class="modal-header"><div class="modal-title">🗺️ Выбор карты</div><button class="close-btn" id="closeMapBtn">✕</button></div>
+    <p style="color:#cbd5e1;margin:4px 0 12px">Выбери место для следующего боя.</p>
+    <div style="display:grid;gap:9px">
+      <button class="buy-btn" id="mapVillageBtn">🏚️ ДЕРЕВНЯ — бесплатно</button>
+      <button class="buy-btn" id="mapCityBtn" style="background:linear-gradient(135deg,#64748b,#334155)">🏙️ ГОРОД — 10000$ • полуразрушенные здания</button>
+      <button class="buy-btn" id="mapForestBtn" style="background:linear-gradient(135deg,#166534,#14532d)">🌲 ЛЕС — 1000$ • животные и бонусы</button>
+    </div>
+    <p id="mapCurrentLabel" style="color:#86efac;text-align:center;margin:12px 0 0">Текущая карта: Деревня</p>
+  </div>
+</div>
+
+<div class="modal-overlay" id="npcApproachModal">
+  <div class="modal-card center-banner">
+    <div class="npc-portrait"></div>
+    <h2>👴 Старик Володя</h2>
+    <p>После тяжёлой волны ты замечаешь старика у дороги. Кажется, он хочет с тобой поговорить.</p>
+    <button class="primary-btn" id="approachVolodyaBtn">ПОДОЙТИ К ВОЛОДЕ</button>
+  </div>
+</div>
+<div class="modal-overlay" id="npcDialogueModal">
+  <div class="modal-card center-banner">
+    <div class="npc-portrait"></div>
+    <h2>Володя</h2>
+    <p id="npcSpeaker" style="color:#facc15;font-weight:900">Володя</p>
+    <p id="npcLine" style="font-size:18px;line-height:1.5;min-height:74px">Привет путник, ты видел писец происходящий в мире.</p>
+    <button class="primary-btn" id="npcNextBtn">ДАЛЬШЕ</button>
+  </div>
+</div>
+<div class="modal-overlay" id="questModal">
+  <div class="modal-card">
+    <div class="modal-header"><div class="modal-title">📜 Задания от старика</div><button class="close-btn" id="closeQuestBtn">✕</button></div>
+    <p style="color:#cbd5e1;margin:4px 0 12px">Володя обещал рассказать о лагере выживших, если ты докажешь, что тебе можно доверять.</p>
+    <div id="questList"></div>
+    <p id="questSummary" style="color:#86efac;text-align:center;margin:12px 0 0"></p>
+  </div>
+</div>
+
+<div id="survivorsCampScreen" aria-label="Лагерь выживших">
+  <div class="camp-sky"></div><div class="camp-tent one"></div><div class="camp-tent two"></div><div class="camp-fire"></div>
+  <div class="camp-walker w1"></div><div class="camp-walker w2"></div><div class="camp-walker w3"></div>
+  <div class="camp-panel"><h2>🏕️ Лагерь выживших</h2><p>Ты добрался до убежища. Здесь собрались люди, которым удалось пережить нашествие.</p>
+    <div class="camp-people"><span>👨‍⚕️ Медик</span><span>🧑‍🌾 Снабженец</span><span>🪖 Охранник</span></div>
+    <p style="font-size:12px;color:#a8b7a0">Выжившие ходят по лагерю. Их диалоги появятся позже.</p>
+    <button class="primary-btn" id="leaveCampBtn">ВЕРНУТЬСЯ К ИГРЕ</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<div id="controls">
+  <div class="move-group">
+    <button class="ctrl-btn" id="leftBtn">◀</button>
+    <button class="ctrl-btn" id="rightBtn">▶</button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:flex-end;pointer-events:auto;">
+    <button id="grenadeBtn" class="ctrl-btn" style="width:58px;height:58px;font-size:14px;background:linear-gradient(135deg,#d97706,#92400e);border-color:#fcd34d;">💣<small style="font-size:10px;">0/3</small></button>
+    <button id="fireBtn">ВЫСТРЕЛ!!!</button>
+  </div>
+</div>
+
+<!-- Выбор устройства показывается при каждом запуске -->
+<div class="modal-overlay active" id="deviceModal">
+  <div class="modal-card center-banner">
+    <h2>🎮 Как ты играешь?</h2>
+    <p>Выбери устройство — игра подберёт удобное управление и настройки графики.</p>
+    <div class="device-choice">
+      <button class="device-btn" id="choosePC">🖥️ ПК<span>A / D — движение<br>W — выстрел • S — граната</span></button>
+      <button class="device-btn" id="chooseMobile">📱 Телефон<span>Кнопки на экране</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Вход или регистрация локального игрового аккаунта -->
+<div class="modal-overlay" id="nickModal">
+  <div class="modal-card center-banner">
+    <h2>🪖 Zombie Battle</h2>
+    <p id="authDescription">Войди в аккаунт или зарегистрируй новый. Пароль — 4 цифры.</p>
+    <div class="device-choice" style="margin:0 0 12px;">
+      <button class="device-btn" id="authLoginTab" style="min-height:48px;">ВОЙТИ</button>
+      <button class="device-btn" id="authRegisterTab" style="min-height:48px;background:linear-gradient(145deg,#059669,#047857);">РЕГИСТРАЦИЯ</button>
+    </div>
+    <input type="text" id="authNickInput" class="nick-input" placeholder="Игровой ник" maxlength="16" autocomplete="username">
+    <input type="password" id="authPassInput" class="nick-input" placeholder="Пароль из 4 цифр" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" autocomplete="current-password">
+    <button class="primary-btn" id="authSubmitBtn">ВОЙТИ И НАЧАТЬ</button>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+      <button class="buy-btn" id="exportSaveBtn" type="button">Скачать копию</button>
+      <button class="buy-btn" id="importSaveBtn" type="button" style="background:#2563eb;">Загрузить копию</button>
+    </div>
+    <input type="file" id="importSaveFile" accept=".json,application/json" style="display:none">
+    <p style="font-size:11px;margin:12px 0 0;color:#94a3b8;">Сохранения находятся в этом браузере. Делай резервную копию, чтобы переносить аккаунты и прогресс в новые версии игры или на другое устройство. Не используй настоящий пароль.</p>
+  </div>
+</div>
+
+<!-- Таблица лидеров -->
+<div class="modal-overlay" id="leaderModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">🏆 Таблица лидеров</div>
+      <button class="close-btn" id="closeLeaderBtn">✕</button>
+    </div>
+    <div id="leaderList"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+      <button class="buy-btn" id="exportSaveBtnLeader" type="button">💾 Скачать копию</button>
+      <button class="buy-btn" id="importSaveBtnLeader" type="button" style="background:#2563eb;">📂 Загрузить копию</button>
+    </div>
+  </div>
+</div>
+
+<!-- Выбор внешнего вида персонажа -->
+<div class="modal-overlay" id="skinModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">🎭 Выбор скина</div>
+      <button class="close-btn" id="closeSkinBtn">✕</button>
+    </div>
+    <p style="color:#cbd5e1;margin:4px 0 12px;">Выбери внешний вид своего персонажа.</p>
+    <div style="display:grid;grid-template-columns:1fr;gap:9px;">
+      <button class="buy-btn" id="skinMilitaryBtn">🪖 1. Военный</button>
+      <button class="buy-btn" id="skinBumBtn">🧥 2. Бомж</button>
+      <button class="buy-btn" id="skinStalkerBtn">☢️ 3. Сталкер</button>
+    </div>
+    <p id="skinCurrentLabel" style="color:#93c5fd;text-align:center;margin:12px 0 0;">Выбран: Военный</p>
+  </div>
+</div>
+
+<!-- Магазин -->
+<div class="modal-overlay" id="shopModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">🛒 Магазин (<span id="shopMoney">0</span>$)</div>
+      <button class="close-btn" id="closeShopBtn">✕</button>
+    </div>
+    <div id="shopItemsContainer"></div>
+  </div>
+</div>
+
+<!-- Пауза после волны -->
+<div class="modal-overlay" id="waveModal">
+  <div class="modal-card center-banner">
+    <h2 id="waveTitle">Волна пройдена!</h2>
+    <p id="waveDesc">Готовься к следующей волне.</p>
+    <button class="primary-btn" id="continueBtn">ПРОДОЛЖИТЬ</button>
+  </div>
+</div>
+
+<!-- Сундук босса -->
+<div class="modal-overlay" id="chestModal">
+  <div class="modal-card center-banner">
+    <h2>🎁 Сундук Босса!</h2>
+    <p id="chestDesc">Босс повержен! Ты открыл сундук и нашёл награду!</p>
+    <button class="primary-btn" id="claimChestBtn">ЗАБРАТЬ НАГРАДУ</button>
+  </div>
+</div>
+
+<!-- Конец игры / Победа -->
+<div class="modal-overlay" id="endModal">
+  <div class="modal-card center-banner">
+    <h2 id="endTitle">Игра окончена</h2>
+    <p id="endDesc">Зомби прорвали оборону.</p>
+    <button class="primary-btn" id="restartBtn">ПОВТОРИТЬ ВОЛНУ</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(function() {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let width = window.innerWidth;
+  let height = window.innerHeight;
+  let renderScaleCap = 1.5;
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    // Ограничиваем плотность canvas: меньше лишних пикселей на слабых телефонах и ноутбуках.
+    const dpr = Math.min(window.devicePixelRatio || 1, renderScaleCap);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  let resizeFrame = 0;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(resize);
+  });
+  resize();
+
+  function triggerVibration(ms = 22) {
+    if (navigator.vibrate) {
+      try { navigator.vibrate(ms); } catch (e) {}
+    }
+  }
+
+  let audioCtx = null;
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playShotSound(weaponIndex) {
+    initAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    const baseFreq = Math.max(90, 260 - weaponIndex * 26);
+    osc.type = weaponIndex >= 4 ? 'sawtooth' : 'square';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(35, now + 0.13);
+
+    gain.gain.setValueAtTime(0.26, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  }
+
+  function playHitSound() {
+    initAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.08);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+
+  const WEAPONS = [
+    // Урон и задержка выстрела сбалансированы вместе: скорострельное оружие
+    // наносит меньше за попадание, а тяжёлое — больше, но стреляет реже.
+    { id: 0, name: 'Стартовый пистолет', price: 0, damage: 1, cooldownMs: 480 },
+    { id: 1, name: 'Оружие №1 (ПП)', price: 100, damage: 2, cooldownMs: 240 },
+    { id: 2, name: 'Оружие №2 (Дробовик)', price: 250, damage: 5, cooldownMs: 560 },
+    { id: 3, name: 'Оружие №3 (Штурмовая винтовка)', price: 500, damage: 6, cooldownMs: 210 },
+    { id: 4, name: 'Оружие №4 (Пулемёт)', price: 1000, damage: 9, cooldownMs: 180 },
+    { id: 5, name: 'Оружие №5 (Плазменная пушка)', price: 5000, damage: 14, cooldownMs: 250 },
+    { id: 6, name: 'Оружие №6 (Рельсотрон)', price: 15000, damage: 24, cooldownMs: 450 },
+    { id: 7, name: 'Крио-бластер', price: 22000, damage: 16, cooldownMs: 260 },
+    { id: 8, name: 'Ракетница', price: 30000, damage: 32, cooldownMs: 820 },
+    { id: 9, name: 'Лазерная винтовка', price: 42000, damage: 18, cooldownMs: 260 },
+    { id: 10, name: 'Квантовая пушка', price: 65000, damage: 42, cooldownMs: 600 }
+  ];
+
+  const TIME_CYCLES = ['День', 'Закат', 'Ночь'];
+  const WEATHERS = ['Ясно', 'Дождь', 'Туман'];
+
+  const STORAGE_NICK_KEY = 'zombie_battle_player_nick';
+  const STORAGE_BOARD_KEY = 'zombie_battle_leaderboard';
+  const STORAGE_PROFILES_KEY = 'zombie_battle_profiles';
+  const STORAGE_AUTH_KEY = 'zombie_battle_accounts';
+
+  let playerNick = localStorage.getItem(STORAGE_NICK_KEY) || '';
+
+  function normalizeNick(nick) {
+    return String(nick || '').trim().toLocaleLowerCase();
+  }
+
+  function getProfiles() {
+    try {
+      const profiles = JSON.parse(localStorage.getItem(STORAGE_PROFILES_KEY) || '{}');
+      return profiles && typeof profiles === 'object' && !Array.isArray(profiles) ? profiles : {};
+    } catch (e) { return {}; }
+  }
+
+  function getAccounts() {
+    try {
+      const accounts = JSON.parse(localStorage.getItem(STORAGE_AUTH_KEY) || '{}');
+      return accounts && typeof accounts === 'object' && !Array.isArray(accounts) ? accounts : {};
+    } catch (e) { return {}; }
+  }
+
+  // Стабильные ключи хранилища не меняем между версиями игры.
+  // Дополнительный снимок помогает восстановить данные, если отдельный ключ повреждён.
+  const STORAGE_BACKUP_KEY = 'zombie_battle_local_backup_v1';
+  const GAME_STORAGE_KEYS = [STORAGE_NICK_KEY, STORAGE_BOARD_KEY, STORAGE_PROFILES_KEY, STORAGE_AUTH_KEY];
+
+  function collectSaveData() {
+    const data = {};
+    for (const key of GAME_STORAGE_KEYS) data[key] = localStorage.getItem(key);
+    return data;
+  }
+
+  function saveLocalBackupSnapshot() {
+    try {
+      localStorage.setItem(STORAGE_BACKUP_KEY, JSON.stringify({ app: 'zombie-battle', version: 1, savedAt: Date.now(), data: collectSaveData() }));
+    } catch (e) { /* основной прогресс уже сохранён; снимок — дополнительная страховка */ }
+  }
+
+  function restoreLocalBackupSnapshot() {
+    try {
+      const snapshot = JSON.parse(localStorage.getItem(STORAGE_BACKUP_KEY) || 'null');
+      if (!snapshot || snapshot.app !== 'zombie-battle' || !snapshot.data) return;
+      for (const key of GAME_STORAGE_KEYS) {
+        if (localStorage.getItem(key) == null && typeof snapshot.data[key] === 'string') {
+          localStorage.setItem(key, snapshot.data[key]);
+        }
+      }
+    } catch (e) { /* повреждённый снимок игнорируем */ }
+  }
+
+  function exportSaveFile() {
+    saveProgress();
+    saveLocalBackupSnapshot();
+    const payload = { app: 'zombie-battle', format: 'zombie-battle-save', version: 1, exportedAt: new Date().toISOString(), data: collectSaveData() };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'zombie-battle-backup.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('✅ Резервная копия скачана');
+  }
+
+  function importSaveData(payload) {
+    if (!payload || payload.app !== 'zombie-battle' || !payload.data || typeof payload.data !== 'object') {
+      throw new Error('Это не файл сохранения Zombie Battle');
+    }
+    const incoming = payload.data;
+    // Аккаунты объединяются без перезаписи уже существующего PIN для того же ника.
+    const localAccounts = getAccounts();
+    let incomingAccounts = {};
+    try { incomingAccounts = JSON.parse(incoming[STORAGE_AUTH_KEY] || '{}'); } catch (e) {}
+    if (incomingAccounts && typeof incomingAccounts === 'object' && !Array.isArray(incomingAccounts)) {
+      for (const [key, account] of Object.entries(incomingAccounts)) if (!localAccounts[key]) localAccounts[key] = account;
+      localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(localAccounts));
+    }
+    // Профили объединяем по нику; более продвинутый профиль сохраняет своё состояние целиком.
+    const localProfiles = getProfiles();
+    let incomingProfiles = {};
+    try { incomingProfiles = JSON.parse(incoming[STORAGE_PROFILES_KEY] || '{}'); } catch (e) {}
+    if (incomingProfiles && typeof incomingProfiles === 'object' && !Array.isArray(incomingProfiles)) {
+      for (const [key, profile] of Object.entries(incomingProfiles)) {
+        if (!localProfiles[key] || Number(profile?.wave || 1) > Number(localProfiles[key]?.wave || 1) || Number(profile?.checkpointWave || 1) > Number(localProfiles[key]?.checkpointWave || 1)) {
+          localProfiles[key] = profile;
+        }
+      }
+      localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(localProfiles));
+    }
+    // Рейтинг объединяется по максимальному числу волн, но только для существующих профилей.
+    let incomingBoard = [];
+    try { incomingBoard = JSON.parse(incoming[STORAGE_BOARD_KEY] || '[]'); } catch (e) {}
+    const mergedBoard = new Map();
+    for (const item of [...getLeaderboardSafe(), ...(Array.isArray(incomingBoard) ? incomingBoard : [])]) {
+      if (!item || typeof item.nick !== 'string') continue;
+      const key = normalizeNick(item.nick);
+      const waves = Math.floor(Number(item.waves));
+      if (!key || waves < 1 || !Number.isFinite(waves) || !localProfiles[key]) continue;
+      const old = mergedBoard.get(key);
+      if (!old || waves > old.waves) mergedBoard.set(key, { nick: item.nick.trim(), waves });
+    }
+    localStorage.setItem(STORAGE_BOARD_KEY, JSON.stringify([...mergedBoard.values()].sort((a,b) => b.waves-a.waves).slice(0,20)));
+    const incomingNick = String(incoming[STORAGE_NICK_KEY] || '').trim();
+    if (!localStorage.getItem(STORAGE_NICK_KEY) && incomingNick) localStorage.setItem(STORAGE_NICK_KEY, incomingNick);
+    saveLocalBackupSnapshot();
+  }
+
+  function getLeaderboardSafe() {
+    try { const value = JSON.parse(localStorage.getItem(STORAGE_BOARD_KEY) || '[]'); return Array.isArray(value) ? value : []; }
+    catch (e) { return []; }
+  }
+
+  restoreLocalBackupSnapshot();
+
+  // Локальный хэш PIN не хранит пароль открытым текстом. Это не серверная защита.
+  function hashPin(pin, nickKey) {
+    const source = `zombie-battle|${nickKey}|${pin}|local-v1`;
+    let h1 = 0x811c9dc5;
+    for (let i = 0; i < source.length; i++) {
+      h1 ^= source.charCodeAt(i);
+      h1 = Math.imul(h1, 0x01000193);
+    }
+    let h2 = 0x9e3779b9;
+    for (let i = source.length - 1; i >= 0; i--) {
+      h2 ^= source.charCodeAt(i) + ((h2 << 6) >>> 0) + (h2 >>> 2);
+      h2 >>>= 0;
+    }
+    return `${(h1 >>> 0).toString(16)}${(h2 >>> 0).toString(16)}`;
+  }
+
+  function saveProgress() {
+    if (!playerNick) return;
+    const profiles = getProfiles();
+    profiles[normalizeNick(playerNick)] = {
+      nick: playerNick, wave: state.wave, checkpointWave: state.checkpointWave, hp: state.hp, hasArmor: state.hasArmor,
+      money: state.money, waveStartMoney: state.waveStartMoney, grenades: state.grenades, ownedWeapons: state.ownedWeapons,
+      equippedWeapon: state.equippedWeapon, fireRateLevel: state.fireRateLevel, playerSkin: state.playerSkin || 'military', lane: state.lane,
+      spawnQueue: state.spawnQueue, spawnTimer: state.spawnTimer,
+      enemies: state.enemies, bossSpawnedThisWave: state.bossSpawnedThisWave,
+      pendingChestReward: state.pendingChestReward,
+      timeIndex: state.timeIndex, weatherIndex: state.weatherIndex, currentMap: state.currentMap || 'village',
+      ownedMaps: state.ownedMaps, zombieKills: state.zombieKills, questFlags: state.questFlags, questsUnlocked: state.questsUnlocked, npcIntroDone: state.npcIntroDone, npcEncounterPending: state.npcEncounterPending, campUnlocked:state.campUnlocked, npcCampEncounterPending:state.npcCampEncounterPending
+    };
+    try { localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(profiles)); saveLocalBackupSnapshot(); }
+    catch (e) { showToast('⚠️ Не удалось сохранить прогресс'); }
+  }
+
+  function loadProgress(nick) {
+    const profile = getProfiles()[normalizeNick(nick)];
+    if (!profile || typeof profile !== 'object') return false;
+    state.wave = Math.max(1, Math.min(100, Number(profile.wave) || 1));
+    state.checkpointWave = Math.max(1, Math.min(100, Number(profile.checkpointWave) || 1));
+    const wasDefeated = Number(profile.hp) <= 0;
+    state.hp = wasDefeated ? state.maxHp : Math.max(1, Math.min(state.maxHp, Number(profile.hp) || 3));
+    state.hasArmor = !!profile.hasArmor;
+    state.money = Math.max(0, Number(profile.money) || 0);
+    state.waveStartMoney = Math.max(0, Number.isFinite(Number(profile.waveStartMoney)) ? Number(profile.waveStartMoney) : state.money);
+    state.grenades = Math.max(0, Math.min(3, Math.floor(Number(profile.grenades) || 0)));
+    state.ownedWeapons = Array.isArray(profile.ownedWeapons)
+      ? [...new Set([0, ...profile.ownedWeapons.map(Number).filter(id => Number.isInteger(id) && id >= 0 && id < WEAPONS.length)])] : [0];
+    state.equippedWeapon = state.ownedWeapons.includes(Number(profile.equippedWeapon)) ? Number(profile.equippedWeapon) : 0;
+    state.fireRateLevel = Math.max(0, Math.min(3, Number(profile.fireRateLevel) || 0));
+    state.playerSkin = ['military','bum','stalker'].includes(profile.playerSkin) ? profile.playerSkin : 'military';
+    state.currentMap = ['village','city','forest'].includes(profile.currentMap) ? profile.currentMap : 'village';
+    state.ownedMaps = Array.isArray(profile.ownedMaps) ? [...new Set(['village', ...profile.ownedMaps.filter(m => ['city','forest'].includes(m))])] : ['village'];
+    if (state.currentMap !== 'village') state.ownedMaps.push(state.currentMap); // совместимость со старыми сохранениями, где карты были бесплатными
+    state.zombieKills = Math.max(0, Math.floor(Number(profile.zombieKills) || 0));
+    state.questFlags = profile.questFlags && typeof profile.questFlags === 'object' ? {grenadeBought:!!profile.questFlags.grenadeBought, forestBought:!!profile.questFlags.forestBought, rifleBought:!!profile.questFlags.rifleBought, rewarded:Array.isArray(profile.questFlags.rewarded) ? profile.questFlags.rewarded.filter(n => Number.isInteger(n) && n>=0 && n<5) : []} : {grenadeBought:false,forestBought:state.ownedMaps.includes('forest'),rifleBought:state.ownedWeapons.includes(3),rewarded:[]};
+    state.questsUnlocked = !!profile.questsUnlocked;
+    state.npcIntroDone = !!profile.npcIntroDone;
+    state.npcEncounterPending = !!profile.npcEncounterPending;
+    state.campUnlocked = !!profile.campUnlocked;
+    state.npcCampEncounterPending = !!profile.npcCampEncounterPending;
+    state.lane = Math.max(0, Math.min(2, Number(profile.lane) || 0));
+    state.spawnQueue = Math.max(0, Number(profile.spawnQueue) || 0);
+    state.spawnTimer = Math.max(0, Number(profile.spawnTimer) || 0.4);
+    state.enemies = Array.isArray(profile.enemies) ? profile.enemies : [];
+    state.bossSpawnedThisWave = !!profile.bossSpawnedThisWave;
+    state.pendingChestReward = Math.max(0, Number(profile.pendingChestReward) || 0);
+    state.timeIndex = Math.max(0, Math.min(TIME_CYCLES.length - 1, Number(profile.timeIndex) || 0));
+    state.weatherIndex = Math.max(0, Math.min(WEATHERS.length - 1, Number(profile.weatherIndex) || 0));
+    state.bullets = [];
+    state.paused = false;
+    state.gameOver = false;
+    if (wasDefeated) {
+      if (state.checkpointWave > 1 && state.wave >= state.checkpointWave) state.wave = state.checkpointWave;
+      state.enemies = [];
+      state.bullets = [];
+      setupWave(state.wave);
+    }
+    return true;
+  }
+
+  function getLeaderboard() {
+    let stored = [];
+    try {
+      stored = JSON.parse(localStorage.getItem(STORAGE_BOARD_KEY) || '[]');
+    } catch (e) { stored = []; }
+    if (!Array.isArray(stored)) stored = [];
+
+    // В таблице остаются только профили, которые действительно прошли хотя бы одну волну.
+    const profiles = getProfiles();
+    const seen = new Set();
+    const list = stored.filter(item => {
+      if (!item || typeof item.nick !== 'string') return false;
+      const key = normalizeNick(item.nick);
+      const waves = Number(item.waves);
+      if (!key || !Number.isFinite(waves) || waves < 1 || !profiles[key] || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).map(item => ({ nick: item.nick.trim(), waves: Math.floor(Number(item.waves)) }));
+
+    // Удаляем старые тестовые/фиктивные записи из сохранённой таблицы.
+    localStorage.setItem(STORAGE_BOARD_KEY, JSON.stringify(list));
+    saveLocalBackupSnapshot();
+    return list;
+  }
+
+  function updateLeaderboard(nick, passedWaves) {
+    const key = normalizeNick(nick);
+    const waves = Math.floor(Number(passedWaves));
+    // Не добавляем игрока в рейтинг до первого пройденного раунда.
+    if (!key || !Number.isFinite(waves) || waves < 1) return;
+    const profiles = getProfiles();
+    if (!profiles[key]) return;
+
+    const list = getLeaderboard();
+    const existing = list.find(item => normalizeNick(item.nick) === key);
+    if (existing) {
+      if (waves > existing.waves) existing.waves = waves;
+    } else {
+      list.push({ nick: String(nick).trim(), waves });
+    }
+    list.sort((a, b) => b.waves - a.waves);
+    localStorage.setItem(STORAGE_BOARD_KEY, JSON.stringify(list.slice(0, 20)));
+    saveLocalBackupSnapshot();
+  }
+
+  let state = {
+    wave: 1,
+    checkpointWave: 1,
+    maxWaves: 100,
+    hp: 3,
+    maxHp: 3,
+    hasArmor: false,
+    money: 0,
+    waveStartMoney: 0,
+    grenades: 0,
+    ownedWeapons: [0],
+    equippedWeapon: 0,
+    fireRateLevel: 0,
+    playerSkin: 'military',
+    lane: 1,
+    roadScroll: 0,
+    paused: false,
+    gameOver: false,
+    enemies: [],
+    bullets: [],
+    particles: [],
+    rainDrops: [],
+    deer: null,
+    animals: [],
+    animalSpawnTimer: 9,
+    damageBoostUntil: 0,
+    currentMap: 'village',
+    ownedMaps: ['village'], zombieKills: 0, questFlags: {grenadeBought:false,forestBought:false,rifleBought:false,rewarded:[]}, questsUnlocked:false, npcIntroDone:false, npcEncounterPending:false, campUnlocked:false, npcCampEncounterPending:false,
+    spawnQueue: 0,
+    spawnTimer: 0,
+    bossSpawnedThisWave: false,
+    pendingChestReward: 0,
+    timeIndex: 0,
+    weatherIndex: 0,
+    muzzleFlash: 0,
+    lastShotTime: 0,
+    isFiringHeld: false,
+    speedMultiplier: 1
+  };
+
+  for (let i = 0; i < 90; i++) {
+    state.rainDrops.push({
+      x: Math.random() * 1200,
+      y: Math.random() * 900,
+      len: 12 + Math.random() * 12,
+      speed: 9 + Math.random() * 6
+    });
+  }
+
+  const nickVal = document.getElementById('nickVal');
+  const hpVal = document.getElementById('hpVal');
+  const armorVal = document.getElementById('armorVal');
+  const moneyVal = document.getElementById('moneyVal');
+  const dmgVal = document.getElementById('dmgVal');
+  const rofVal = document.getElementById('rofVal');
+  const grenadeVal = document.getElementById('grenadeVal');
+  const grenadeBtn = document.getElementById('grenadeBtn');
+  const waveVal = document.getElementById('waveVal');
+  const leftVal = document.getElementById('leftVal');
+  const envVal = document.getElementById('envVal');
+  const toastEl = document.getElementById('toast');
+  const fireBtn = document.getElementById('fireBtn');
+
+  const deviceModal = document.getElementById('deviceModal');
+  let deviceMode = 'mobile';
+  const nickModal = document.getElementById('nickModal');
+  const leaderModal = document.getElementById('leaderModal');
+  const shopModal = document.getElementById('shopModal');
+  const skinModal = document.getElementById('skinModal');
+  const waveModal = document.getElementById('waveModal');
+  const chestModal = document.getElementById('chestModal');
+  const endModal = document.getElementById('endModal');
+  const lobbyScreen = document.getElementById('lobbyScreen');
+  let lobbyActive = false;
+
+  function openLobby() {
+    if (!playerNick || nickModal.classList.contains('active') || state.gameOver) return;
+    state.paused = true; lobbyActive = true;
+    document.getElementById('lobbyWaveLabel').textContent = `Текущая волна: ${state.wave}`;
+    document.getElementById('lobbyQuestsBtn').style.display=state.questsUnlocked?'block':'none';
+    document.getElementById('lobbyCampBtn').style.display=state.campUnlocked?'block':'none';
+    document.getElementById('survivorsCampBtn').style.display=state.campUnlocked?'block':'none';
+    lobbyScreen.classList.add('active'); document.body.classList.add('lobby-open');
+    saveProgress();
+    if(state.npcEncounterPending && state.currentMap==='village' && !state.npcIntroDone) showNpcEncounter();
+  }
+  function closeLobbyAndContinue() {
+    if (!lobbyActive) return;
+    lobbyActive = false; lobbyScreen.classList.remove('active'); document.body.classList.remove('lobby-open');
+    state.paused = false; updateHUD(); saveProgress();
+    showToast(`▶ Продолжаем с волны ${state.wave}!`);
+  }
+
+  let toastTimer = null;
+  function showToast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  function getZombieReward(wave) {
+    return 2 + Math.floor((wave - 1) / 10) * 2;
+  }
+
+  function getZombieHp(wave) {
+    // Плавный рост обычных зомби: без резкого скачка после 50-й волны.
+    // Примерно: волна 1 — 1 HP, 10 — 5 HP, 20 — 9 HP,
+    // 50 — 23 HP, 100 — 45 HP. Бронированные получают ×2.2 отдельно.
+    const safeWave = Math.max(1, Number(wave) || 1);
+    return 1 + Math.floor((safeWave - 1) * 0.45);
+  }
+
+  function getWaveZombieCount(wave) {
+    let count = 5;
+    for (let w = 2; w <= wave; w++) {
+      if (w >= 25 && w <= 50) {
+        count += 6;
+      } else {
+        count += 4;
+      }
+    }
+    // Дополнительный зомби раз в три волны — сложность растёт плавно.
+    count += Math.floor((wave - 1) / 3);
+    return count;
+  }
+
+  function getBossHp(wave) {
+    // Здоровье боссов растёт плавно и постепенно ускоряется.
+    // 10-я волна: 50 HP, 20-я: 85, 30-я: 130 ... 100-я: 725 HP.
+    // Квадратичная часть не даёт поздним боссам отставать от прокачки оружия,
+    // а умеренные коэффициенты не превращают рост здоровья в резкий скачок.
+    const bossNum = Math.max(1, Math.floor(wave / 10));
+    return 35 + 10 * bossNum + 5 * bossNum * bossNum;
+  }
+
+  function getHealCost() {
+    return 100;
+  }
+
+  // Уровень задаёт итоговый множитель, а не складывает бонусы прошлых уровней.
+  const FIRE_RATE_UPGRADES = [
+    { price: 25, multiplier: 1.1 },
+    { price: 50, multiplier: 1.2 },
+    { price: 100, multiplier: 1.3 }
+  ];
+
+  function getFireRateMultiplier() {
+    return state.fireRateLevel > 0 ? FIRE_RATE_UPGRADES[Math.min(state.fireRateLevel, FIRE_RATE_UPGRADES.length) - 1].multiplier : 1;
+  }
+
+  function getWeaponCooldown(weapon) {
+    return weapon.cooldownMs / getFireRateMultiplier();
+  }
+
+  function updateHUD() {
+    const w = WEAPONS[state.equippedWeapon];
+    nickVal.textContent = playerNick || 'Игрок';
+    hpVal.textContent = state.hp;
+    armorVal.textContent = state.hasArmor ? 'Есть (55%)' : 'Нет';
+    moneyVal.textContent = state.money;
+    const boostActive = performance.now() < (state.damageBoostUntil || 0);
+    dmgVal.textContent = w.damage + (boostActive ? 2 : 0);
+    dmgVal.title = boostActive ? 'Бонус от животного: +2 урона' : 'Базовый урон';
+    rofVal.textContent = (1000 / getWeaponCooldown(w)).toFixed(2);
+    grenadeVal.textContent = state.grenades;
+    const grenadeInventory = document.getElementById('grenadeInventory');
+    if (grenadeInventory) grenadeInventory.setAttribute('aria-label', `Гранат в инвентаре: ${state.grenades} из 3`);
+    grenadeBtn.innerHTML = `💣<small style="font-size:10px;">${state.grenades}/3</small>`;
+    waveVal.textContent = state.wave;
+    const campBtn=document.getElementById('survivorsCampBtn');if(campBtn)campBtn.style.display=state.campUnlocked?'block':'none';
+    leftVal.textContent = state.spawnQueue + state.enemies.length;
+
+    const timeName = TIME_CYCLES[state.timeIndex];
+    const weatherName = WEATHERS[state.weatherIndex];
+    const timeIcon = timeName === 'День' ? '☀️' : (timeName === 'Закат' ? '🌅' : '🌙');
+    const weatherIcon = weatherName === 'Дождь' ? '🌧️' : (weatherName === 'Туман' ? '🌫️' : '');
+    envVal.textContent = `${timeIcon} ${timeName} • ${weatherIcon} ${weatherName} • 🗺️ ${({village:'Деревня',city:'Город',forest:'Лес'}[state.currentMap]||'Деревня')}${performance.now() < (state.damageBoostUntil||0) ? ` • ⚡ +2 (${Math.ceil((state.damageBoostUntil-performance.now())/1000)}с)` : ''}`;
+  }
+
+  function setupWave(waveNum) {
+    state.wave = waveNum;
+    // Фиксируем баланс на старте волны: при поражении награды этой волны сгорят.
+    state.waveStartMoney = state.money;
+    state.enemies = [];
+    state.bullets = [];
+    state.spawnQueue = getWaveZombieCount(waveNum);
+    state.spawnTimer = 0.4;
+    state.bossSpawnedThisWave = false;
+
+    state.timeIndex = Math.floor((waveNum - 1) / 3) % TIME_CYCLES.length;
+    // Погода меняется реже: один раз в четыре волны вместо двух.
+    state.weatherIndex = Math.floor((waveNum - 1) / 4) % WEATHERS.length;
+
+    if (waveNum % 10 === 0) {
+      state.deer = { x: -1.6, z: 0.45, speed: 0.75 };
+      showToast('🦌 Через дорогу пробегает олень!');
+    } else {
+      state.deer = null;
+    }
+
+    updateHUD();
+  }
+
+  function spawnEnemy(isBoss = false) {
+    const lane = Math.floor(Math.random() * 3);
+    if (isBoss) {
+      const bhp = getBossHp(state.wave);
+      state.enemies.push({
+        type: 'boss',
+        lane: 1,
+        spawnLane: 1,
+        z: 1.0,
+        hp: bhp,
+        maxHp: bhp,
+        speed: 0.055,
+        damage: 1000000,
+        hitFlash: 0
+      });
+    } else {
+      const baseHp = getZombieHp(state.wave);
+      const isArmored = state.wave >= 4 && Math.random() < 0.10;
+      const finalHp = isArmored ? Math.ceil(baseHp * 2.2) : baseHp;
+      state.enemies.push({
+        type: isArmored ? 'armored' : 'normal',
+        lane: lane,
+        spawnLane: lane,
+        z: 1.0,
+        hp: finalHp,
+        maxHp: finalHp,
+        speed: isArmored ? (0.09 + Math.min(0.03, state.wave * 0.00022)) : (0.11 + Math.min(0.085, state.wave * 0.00065)),
+        damage: 1,
+        hitFlash: 0
+      });
+    }
+  }
+
+  function moveLeft() {
+    if (state.paused || state.gameOver) return;
+    initAudio();
+    if (state.lane > 0) state.lane--;
+  }
+
+  function moveRight() {
+    if (state.paused || state.gameOver) return;
+    initAudio();
+    if (state.lane < 2) state.lane++;
+  }
+
+  function resolveGrenadeExplosion(lane) {
+    const center = project(laneToOffset(lane), 0.48);
+    spawnParticles(center.x, center.y, '#f59e0b', 34);
+    spawnParticles(center.x, center.y, '#fef3c7', 18);
+    playHitSound();
+    triggerVibration(65);
+    let defeated = 0;
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const en = state.enemies[i];
+      if (en.lane !== lane) continue;
+      en.hp -= 5;
+      en.hitFlash = 0.22;
+      const ep = project(laneToOffset(en.lane), en.z);
+      spawnParticles(ep.x, ep.y - 28 * ep.scale, '#f97316', 10);
+      if (en.hp <= 0) {
+        state.enemies.splice(i, 1);
+        if(en.type!=='boss')registerZombieKill();
+        defeated++;
+        if (en.type === 'boss') {
+          const rewards = [500, 1000, 2000, 5000];
+          const reward = rewards[Math.floor(Math.random() * rewards.length)];
+          state.pendingChestReward = reward;
+          state.paused = true;
+          document.getElementById('chestDesc').textContent = `Босс повержен! В сундуке оказалось ${reward}$!`;
+          chestModal.classList.add('active');
+        } else {
+          state.money += getZombieReward(state.wave);
+        }
+      }
+    }
+    updateHUD();
+    saveProgress();
+    showToast(defeated ? `💥 Граната! Уничтожено врагов: ${defeated}.` : '💥 Граната взорвалась на выбранной линии!');
+    if (!chestModal.classList.contains('active')) checkWaveCompletion();
+  }
+
+  function throwGrenade() {
+    if (state.paused || state.gameOver) return;
+    if (state.grenades <= 0) { showToast('💣 Гранат нет! Купи их в магазине.'); return; }
+    state.grenades--;
+    state.grenadeFx = { lane: state.lane, age: 0, duration: 0.82, resolved: false };
+    triggerVibration(35);
+  }
+
+  grenadeBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    throwGrenade();
+  });
+
+  function shoot() {
+    if (state.paused || state.gameOver) return;
+    const now = performance.now();
+    const weapon = WEAPONS[state.equippedWeapon];
+    if (now - state.lastShotTime < getWeaponCooldown(weapon) / (state.speedMultiplier || 1)) return;
+
+    state.lastShotTime = now;
+    initAudio();
+    playShotSound(state.equippedWeapon);
+    triggerVibration(22);
+    state.muzzleFlash = 0.07;
+
+    state.bullets.push({
+      lane: state.lane,
+      z: 0.08,
+      speed: 1.85,
+      damage: weapon.damage + (performance.now() < (state.damageBoostUntil || 0) ? 2 : 0)
+    });
+  }
+
+  document.getElementById('leftBtn').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    moveLeft();
+  });
+  document.getElementById('rightBtn').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    moveRight();
+  });
+
+  fireBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    state.isFiringHeld = true;
+    shoot();
+  });
+  window.addEventListener('pointerup', () => {
+    state.isFiringHeld = false;
+  });
+  window.addEventListener('pointercancel', () => {
+    state.isFiringHeld = false;
+  });
+
+  // Используем физические коды клавиш (KeyA/KeyD/KeyW/KeyS),
+  // а не e.key: так управление работает и при русской раскладке клавиатуры.
+  function isTextEntryTarget(target) {
+    return !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (deviceMode !== 'pc' || deviceModal.classList.contains('active') || nickModal.classList.contains('active')) return;
+    if (isTextEntryTarget(e.target)) return;
+
+    switch (e.code) {
+      case 'KeyA':
+        e.preventDefault();
+        if (!e.repeat) moveLeft();
+        break;
+      case 'KeyD':
+        e.preventDefault();
+        if (!e.repeat) moveRight();
+        break;
+      case 'KeyW':
+        e.preventDefault();
+        state.isFiringHeld = true;
+        if (!e.repeat) shoot();
+        break;
+      case 'KeyS':
+        e.preventDefault();
+        if (!e.repeat) throwGrenade();
+        break;
+    }
+  }, true);
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyW') state.isFiringHeld = false;
+  }, true);
+
+  // Если окно теряет фокус, прекращаем непрерывную стрельбу.
+  window.addEventListener('blur', () => { state.isFiringHeld = false; });
+
+  document.getElementById('exportSaveBtn').addEventListener('click', exportSaveFile);
+  document.getElementById('importSaveBtn').addEventListener('click', () => document.getElementById('importSaveFile').click());
+  document.getElementById('exportSaveBtnLeader').addEventListener('click', exportSaveFile);
+  document.getElementById('importSaveBtnLeader').addEventListener('click', () => document.getElementById('importSaveFile').click());
+  document.getElementById('importSaveFile').addEventListener('change', async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    try {
+      const payload = JSON.parse(await file.text());
+      importSaveData(payload);
+      showToast('✅ Сохранения и аккаунты объединены. Теперь войди в аккаунт.');
+    } catch (error) {
+      showToast('⚠️ Не удалось загрузить копию: ' + (error.message || 'неверный файл'));
+    }
+    event.target.value = '';
+  });
+
+  let authMode = 'login';
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    document.getElementById('authDescription').textContent = mode === 'login'
+      ? 'Войди в свой игровой аккаунт по нику и PIN-коду.'
+      : 'Придумай уникальный ник и PIN-код из четырёх цифр.';
+    document.getElementById('authSubmitBtn').textContent = mode === 'login' ? 'ВОЙТИ И НАЧАТЬ' : 'ЗАРЕГИСТРИРОВАТЬСЯ';
+    document.getElementById('authPassInput').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  }
+  document.getElementById('authLoginTab').addEventListener('click', () => setAuthMode('login'));
+  document.getElementById('authRegisterTab').addEventListener('click', () => setAuthMode('register'));
+
+  function enterGame(nick) {
+    playerNick = nick;
+    localStorage.setItem(STORAGE_NICK_KEY, playerNick);
+    const restored = loadProgress(playerNick);
+    if (!restored) setupWave(1);
+    updateLeaderboard(playerNick, restored ? state.wave - 1 : 0);
+    nickModal.classList.remove('active');
+    state.paused = true;
+    updateHUD();
+    saveProgress();
+    if (state.pendingChestReward > 0) {
+      document.getElementById('chestDesc').textContent = `Босс повержен! В сундуке оказалось ${state.pendingChestReward}$!`;
+      chestModal.classList.add('active');
+    } else { openLobby(); }
+  }
+
+  document.getElementById('authSubmitBtn').addEventListener('click', () => {
+    const nick = document.getElementById('authNickInput').value.trim();
+    const pin = document.getElementById('authPassInput').value.trim();
+    if (!nick || nick.length > 16) { showToast('⚠️ Ник должен быть от 1 до 16 символов.'); return; }
+    if (!/^\d{4}$/.test(pin)) { showToast('⚠️ Пароль должен состоять ровно из 4 цифр.'); return; }
+    const key = normalizeNick(nick);
+    const accounts = getAccounts();
+    const profiles = getProfiles();
+    if (authMode === 'register') {
+      if (accounts[key]) { showToast('⛔ Такой ник уже зарегистрирован. Войди в аккаунт.'); return; }
+      // Старые локальные сохранения можно привязать к новому PIN, не теряя прогресс.
+      accounts[key] = { nick, pinHash: hashPin(pin, key), createdAt: Date.now() };
+      try { localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(accounts)); saveLocalBackupSnapshot(); }
+      catch (e) { showToast('⚠️ Не удалось создать аккаунт в хранилище браузера.'); return; }
+      enterGame(nick);
+      showToast('✅ Аккаунт создан! Прогресс будет сохранён по нику.');
+    } else {
+      const account = accounts[key];
+      if (!account || account.pinHash !== hashPin(pin, key)) {
+        showToast('⛔ Неверный ник или пароль.');
+        return;
+      }
+      enterGame(account.nick || nick);
+      showToast('✅ Вход выполнен!');
+    }
+  });
+
+  function chooseDevice(mode) {
+    deviceMode = mode;
+    renderScaleCap = mode === 'mobile' ? 1.25 : 1.5;
+    resize();
+    document.body.classList.toggle('pc-mode', mode === 'pc');
+    document.body.classList.toggle('mobile-mode', mode === 'mobile');
+    deviceModal.classList.remove('active');
+    const rememberedNick = localStorage.getItem(STORAGE_NICK_KEY) || '';
+    const account = rememberedNick ? getAccounts()[normalizeNick(rememberedNick)] : null;
+    if (account && loadProgress(account.nick || rememberedNick)) {
+      playerNick = account.nick || rememberedNick;
+      updateHUD();
+      state.paused = true;
+      if (state.pendingChestReward > 0) {
+        document.getElementById('chestDesc').textContent = `Босс повержен! В сундуке оказалось ${state.pendingChestReward}$!`;
+        chestModal.classList.add('active');
+      } else { openLobby(); }
+    } else {
+      playerNick = '';
+      state.paused = true;
+      setAuthMode('login');
+      nickModal.classList.add('active');
+    }
+  }
+  document.getElementById('choosePC').addEventListener('click', () => chooseDevice('pc'));
+  document.getElementById('chooseMobile').addEventListener('click', () => chooseDevice('mobile'));
+
+  function renderLeaderboard() {
+    const container = document.getElementById('leaderList');
+    container.innerHTML = '';
+    const list = getLeaderboard();
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'leader-row';
+      empty.textContent = 'Пока нет игроков, прошедших хотя бы одну волну.';
+      container.appendChild(empty);
+      return;
+    }
+    list.forEach((entry, idx) => {
+      const isMe = normalizeNick(entry.nick) === normalizeNick(playerNick);
+      const row = document.createElement('div');
+      row.className = 'leader-row' + (isMe ? ' me' : '');
+      const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+      const name = document.createElement('span');
+      name.textContent = `${medal} ${entry.nick} ${isMe ? '(Вы)' : ''}`;
+      const score = document.createElement('span');
+      score.style.color = '#38bdf8';
+      score.textContent = `Пройдено волн: ${entry.waves}`;
+      row.append(name, score);
+      container.appendChild(row);
+    });
+  }
+
+  document.getElementById('leaderBtn').addEventListener('click', () => {
+    if (nickModal.classList.contains('active')) return;
+    state.paused = true;
+    renderLeaderboard();
+    leaderModal.classList.add('active');
+  });
+
+  document.getElementById('closeLeaderBtn').addEventListener('click', () => {
+    leaderModal.classList.remove('active');
+    if (!shopModal.classList.contains('active') && !waveModal.classList.contains('active') && !chestModal.classList.contains('active') && !lobbyActive) {
+      state.paused = false;
+    }
+  });
+
+  function renderShop() {
+    document.getElementById('shopMoney').textContent = state.money;
+    const container = document.getElementById('shopItemsContainer');
+    container.innerHTML = '';
+
+    const healCost = getHealCost();
+    const healDiv = document.createElement('div');
+    healDiv.className = 'shop-item';
+    healDiv.innerHTML = `
+      <div class="shop-item-info">
+        <h4>❤️ Восстановить +1 ХП</h4>
+        <p>Текущее здоровье: ${state.hp}/${state.maxHp}</p>
+      </div>
+      <button class="buy-btn" ${state.money < healCost || state.hp >= state.maxHp ? 'disabled' : ''}>
+        ${state.hp >= state.maxHp ? 'Макс.' : healCost + '$'}
+      </button>
+    `;
+    healDiv.querySelector('button').onclick = () => {
+      if (state.money >= healCost && state.hp < state.maxHp) {
+        state.money -= healCost;
+        state.hp++;
+        updateHUD();
+        renderShop();
+        saveProgress();
+        showToast('❤️ Здоровье восстановлено!');
+      }
+    };
+    container.appendChild(healDiv);
+
+    const armorDiv = document.createElement('div');
+    armorDiv.className = 'shop-item';
+    armorDiv.innerHTML = `
+      <div class="shop-item-info">
+        <h4>🛡️ Армейский бронежилет</h4>
+        <p>Шанс 55% спасти от урона (ломается после удара)</p>
+      </div>
+      <button class="buy-btn" ${state.money < 50 || state.hasArmor ? 'disabled' : ''}>
+        ${state.hasArmor ? 'Надета' : '50$'}
+      </button>
+    `;
+    armorDiv.querySelector('button').onclick = () => {
+      if (state.money >= 50 && !state.hasArmor) {
+        state.money -= 50;
+        state.hasArmor = true;
+        updateHUD();
+        renderShop();
+        saveProgress();
+        showToast('🛡️ Броня куплена!');
+      }
+    };
+    container.appendChild(armorDiv);
+
+    const nextUpgrade = FIRE_RATE_UPGRADES[state.fireRateLevel];
+    const rateDiv = document.createElement('div');
+    rateDiv.className = 'shop-item';
+    rateDiv.innerHTML = `
+      <div class="shop-item-info">
+        <h4>⚡ Прокачка скорострельности (${state.fireRateLevel}/3)</h4>
+        <p>${nextUpgrade ? `Следующий уровень: множитель ×${nextUpgrade.multiplier.toFixed(1)}` : 'Максимальный уровень достигнут'} • Текущий множитель: ×${getFireRateMultiplier().toFixed(1)}</p>
+      </div>
+      <button class="buy-btn" ${!nextUpgrade || state.money < nextUpgrade.price ? 'disabled' : ''}>
+        ${nextUpgrade ? `${nextUpgrade.price}$` : 'МАКС.'}
+      </button>
+    `;
+    rateDiv.querySelector('button').onclick = () => {
+      const upgrade = FIRE_RATE_UPGRADES[state.fireRateLevel];
+      if (upgrade && state.money >= upgrade.price) {
+        state.money -= upgrade.price;
+        state.fireRateLevel++;
+        updateHUD();
+        renderShop();
+        saveProgress();
+        showToast(`⚡ Скорострельность: ×${getFireRateMultiplier().toFixed(1)} (${state.fireRateLevel} уровень)!`);
+      }
+    };
+    container.appendChild(rateDiv);
+
+    const grenadeDiv = document.createElement('div');
+    grenadeDiv.className = 'shop-item';
+    grenadeDiv.innerHTML = `
+      <div class="shop-item-info">
+        <h4>💣 Осколочная граната</h4>
+        <p>Наносит 5 урона всем врагам на одной линии • В запасе: ${state.grenades}/3</p>
+      </div>
+      <button class="buy-btn" ${state.money < 150 || state.grenades >= 3 ? 'disabled' : ''}>
+        ${state.grenades >= 3 ? 'МАКС. 3' : '150$'}
+      </button>
+    `;
+    grenadeDiv.querySelector('button').onclick = () => {
+      if (state.money >= 150 && state.grenades < 3) {
+        state.money -= 150;
+        state.grenades++;
+        state.questFlags.grenadeBought=true; checkQuestProgress();
+        updateHUD();
+        renderShop();
+        saveProgress();
+        showToast(`💣 Граната куплена! В запасе: ${state.grenades}/3`);
+      }
+    };
+    container.appendChild(grenadeDiv);
+
+    WEAPONS.forEach((w) => {
+      const owned = state.ownedWeapons.includes(w.id);
+      const equipped = state.equippedWeapon === w.id;
+      const rof = (1000 / getWeaponCooldown(w)).toFixed(2);
+      const itemDiv = document.createElement('div');
+      itemDiv.className = 'shop-item';
+      itemDiv.innerHTML = `
+        <div class="shop-item-info">
+          <h4>🔫 ${w.name}</h4>
+          <p>Урон: ${w.damage} • Скорострельность: ${rof} выстр/с</p>
+        </div>
+        <button class="buy-btn ${equipped ? 'equipped' : ''}" ${!owned && state.money < w.price ? 'disabled' : ''}>
+          ${equipped ? 'В руках' : (owned ? 'Взять' : w.price + '$')}
+        </button>
+      `;
+      itemDiv.querySelector('button').onclick = () => {
+        if (owned) {
+          state.equippedWeapon = w.id;
+          updateHUD();
+          renderShop();
+          saveProgress();
+        } else if (state.money >= w.price) {
+          state.money -= w.price;
+          state.ownedWeapons.push(w.id);
+          if(w.id===3){state.questFlags.rifleBought=true;checkQuestProgress();}
+          state.equippedWeapon = w.id;
+          updateHUD();
+          renderShop();
+          saveProgress();
+          showToast(`🔫 Куплено: ${w.name}`);
+        }
+      };
+      container.appendChild(itemDiv);
+    });
+  }
+
+  function refreshSkinLabel() {
+    const names = { military: 'Военный', bum: 'Бомж', stalker: 'Сталкер' };
+    document.getElementById('skinCurrentLabel').textContent = `Выбран: ${names[state.playerSkin] || names.military}`;
+  }
+  function selectPlayerSkin(skin) {
+    if (!['military','bum','stalker'].includes(skin)) return;
+    state.playerSkin = skin;
+    refreshSkinLabel();
+    rebuildPlayerModel3D();
+    saveProgress();
+    showToast(`🎭 Выбран скин: ${{military:'Военный',bum:'Бомж',stalker:'Сталкер'}[skin]}`);
+  }
+  document.getElementById('skinBtn').addEventListener('click', () => {
+    if (state.gameOver || nickModal.classList.contains('active')) return;
+    state.paused = true;
+    refreshSkinLabel();
+    skinModal.classList.add('active');
+  });
+  document.getElementById('closeSkinBtn').addEventListener('click', () => {
+    skinModal.classList.remove('active');
+    if (!leaderModal.classList.contains('active') && !shopModal.classList.contains('active') && !waveModal.classList.contains('active') && !chestModal.classList.contains('active') && !lobbyActive) state.paused = false;
+  });
+  document.getElementById('skinMilitaryBtn').addEventListener('click', () => selectPlayerSkin('military'));
+  document.getElementById('skinBumBtn').addEventListener('click', () => selectPlayerSkin('bum'));
+  document.getElementById('skinStalkerBtn').addEventListener('click', () => selectPlayerSkin('stalker'));
+
+  document.getElementById('shopBtn').addEventListener('click', () => {
+    if (state.gameOver || nickModal.classList.contains('active')) return;
+    state.paused = true;
+    renderShop();
+    shopModal.classList.add('active');
+  });
+
+  document.getElementById('closeShopBtn').addEventListener('click', () => {
+    shopModal.classList.remove('active');
+    if (!leaderModal.classList.contains('active') && !skinModal.classList.contains('active') && !waveModal.classList.contains('active') && !chestModal.classList.contains('active') && !lobbyActive) {
+      state.paused = false;
+    }
+  });
+
+  document.getElementById('lobbyBtn').addEventListener('click', openLobby);
+  document.getElementById('lobbyContinueBtn').addEventListener('click', closeLobbyAndContinue);
+  document.getElementById('lobbySkinsBtn').addEventListener('click', () => document.getElementById('skinBtn').click());
+  document.getElementById('lobbyShopBtn').addEventListener('click', () => document.getElementById('shopBtn').click());
+  document.getElementById('lobbyLeadersBtn').addEventListener('click', () => document.getElementById('leaderBtn').click());
+  document.getElementById('lobbyBackupBtn').addEventListener('click', exportSaveFile);
+  const questModal = document.getElementById('questModal');
+  const npcApproachModal = document.getElementById('npcApproachModal');
+  const npcDialogueModal = document.getElementById('npcDialogueModal');
+  const QUESTS = [
+    {title:'Убить 25 зомби',desc:()=>`Уничтожено: ${Math.min(25,state.zombieKills)}/25`,done:()=>state.zombieKills>=25},
+    {title:'Купить гранату',desc:()=>`Купи хотя бы одну гранату в магазине.`,done:()=>state.questFlags.grenadeBought},
+    {title:'Убить 50 зомби',desc:()=>`Уничтожено: ${Math.min(50,state.zombieKills)}/50`,done:()=>state.zombieKills>=50},
+    {title:'Купить локацию «Лес»',desc:()=>`Лес ${state.ownedMaps.includes('forest')?'уже куплен':'ещё не куплен'}.`,done:()=>state.questFlags.forestBought},
+    {title:'Купить оружие №3 — штурмовую винтовку',desc:()=>`Оружие ${state.ownedWeapons.includes(3)?'куплено':'ещё не куплено'}.`,done:()=>state.questFlags.rifleBought}
+  ];
+  function renderQuests(){
+    const list=document.getElementById('questList');let completed=0;
+    list.innerHTML='';
+    QUESTS.forEach((q,i)=>{const done=q.done();if(done)completed++;const rewarded=state.questFlags.rewarded.includes(i);const row=document.createElement('div');row.className='quest-row'+(rewarded?' done':'');row.innerHTML=`<div><b>${i+1}. ${q.title}</b><small>${q.desc()}${rewarded?' • Награда получена':done?' • Выполнено!':''}</small></div><div class="quest-reward">${rewarded?'✓':done?'ГОТОВО':'+200$'}</div>`;list.appendChild(row);});
+    document.getElementById('questSummary').textContent=`Выполнено: ${completed}/5 • Получено наград: ${state.questFlags.rewarded.length}/5`;
+  }
+  function checkQuestProgress(){
+    if(!state.questsUnlocked)return;
+    QUESTS.forEach((q,i)=>{if(q.done()&&!state.questFlags.rewarded.includes(i)){state.questFlags.rewarded.push(i);state.money+=200;showToast(`📜 Задание выполнено: +200$`);}});
+    renderQuests();updateHUD();saveProgress();
+  }
+  function registerZombieKill(){state.zombieKills++;checkQuestProgress();}
+  function openQuests(){if(!state.questsUnlocked){showToast('Сначала поговори с Володей в деревне после 10-й волны.');return;}renderQuests();questModal.classList.add('active');state.paused=true;}
+  function showNpcEncounter(){state.paused=true;npcApproachModal.classList.add('active');saveProgress();}
+  const npcDialogue=[['Володя','Привет путник, ты видел писец происходящий в мире.'],['Игрок','К сожалению видел'],['Володя','В общем я могу тебе помочь, если ты мне докажешь, что не предашь'],['Игрок','И что же я должен сделать'],['Володя','Я дам тебе пару заданий, и если ты их выполнишь я тебе расскажу про лагерь выживших'],['Игрок','Хорошо, доверюсь тебе.']];
+  const returnNpcDialogue=[['Володя','Ну здравствуй, путник, ты выполнил мои задания.'],['Игрок','Да, старик, показывай лагерь выживших как и обещал.'],['Володя','Пойдём путник.']];
+  let npcDialogueIndex=0, npcDialogueMode='intro', campReturnToWaveModal=false, campReturnToLobby=false;
+  const campScreen=document.getElementById('survivorsCampScreen');
+  function openSurvivorsCamp(source='game'){
+    if(!state.campUnlocked)return;
+    campReturnToLobby=source==='lobby'; campReturnToWaveModal=source==='story';
+    if(source==='story')waveModal.classList.remove('active');
+    if(source==='lobby'){lobbyScreen.classList.remove('active');lobbyActive=false;document.body.classList.remove('lobby-open');}
+    state.paused=true;campScreen.classList.add('active');
+    document.getElementById('survivorsCampBtn').style.display='block';saveProgress();
+  }
+  function closeSurvivorsCamp(){
+    campScreen.classList.remove('active');
+    if(campReturnToLobby){campReturnToLobby=false;openLobby();return;}
+    if(campReturnToWaveModal){campReturnToWaveModal=false;state.paused=true;waveModal.classList.add('active');document.getElementById('waveTitle').textContent='Лагерь найден!';document.getElementById('waveDesc').textContent='Ты можешь отдохнуть здесь или продолжить путь.';document.getElementById('continueBtn').textContent='НАЧАТЬ СЛЕДУЮЩУЮ ВОЛНУ';return;}
+    state.paused=false;updateHUD();saveProgress();
+  }
+  function showNpcEncounter(){state.paused=true;npcApproachModal.classList.add('active');saveProgress();}
+  function beginNpcDialogue(mode){npcDialogueMode=mode;npcDialogueIndex=0;advanceNpcDialogue();npcDialogueModal.classList.add('active');}
+  function advanceNpcDialogue(){
+    const lines=npcDialogueMode==='return'?returnNpcDialogue:npcDialogue;
+    if(npcDialogueIndex>=lines.length){
+      npcDialogueModal.classList.remove('active');
+      if(npcDialogueMode==='return'){
+        state.npcCampEncounterPending=false;state.campUnlocked=true;document.getElementById('survivorsCampBtn').style.display='block';document.getElementById('lobbyCampBtn').style.display='block';saveProgress();showToast('🏕️ Володя привёл тебя в лагерь выживших!');openSurvivorsCamp('story');
+      } else {
+        state.npcIntroDone=true;state.questsUnlocked=true;state.npcEncounterPending=false;document.getElementById('lobbyQuestsBtn').style.display='block';checkQuestProgress();renderQuests();saveProgress();showToast('📜 Володя выдал тебе 5 заданий!');state.paused=true;waveModal.classList.add('active');document.getElementById('waveTitle').textContent='Задания получены!';document.getElementById('waveDesc').textContent='Володя ждёт, пока ты выполнишь все пять заданий.';document.getElementById('continueBtn').textContent='НАЧАТЬ СЛЕДУЮЩУЮ ВОЛНУ';
+      }
+      return;
+    }
+    const [speaker,line]=lines[npcDialogueIndex++];document.getElementById('npcSpeaker').textContent=speaker;document.getElementById('npcLine').textContent=line;document.getElementById('npcNextBtn').textContent=npcDialogueIndex===lines.length?'ЗАВЕРШИТЬ':'ДАЛЬШЕ';
+  }
+  document.getElementById('approachVolodyaBtn').addEventListener('click',()=>{npcApproachModal.classList.remove('active');beginNpcDialogue('intro');});
+  document.getElementById('npcNextBtn').addEventListener('click',advanceNpcDialogue);
+  document.getElementById('lobbyCampBtn').addEventListener('click',()=>openSurvivorsCamp('lobby'));
+  document.getElementById('survivorsCampBtn').addEventListener('click',()=>openSurvivorsCamp('game'));
+  document.getElementById('leaveCampBtn').addEventListener('click',closeSurvivorsCamp);
+  document.getElementById('lobbyQuestsBtn').addEventListener('click',openQuests);
+  document.getElementById('closeQuestBtn').addEventListener('click',()=>{questModal.classList.remove('active');if(!lobbyActive)state.paused=false;});
+
+  const mapModal = document.getElementById('mapModal');
+  const mapNames = {village:'Деревня',city:'Город',forest:'Лес'};
+  function openMapModal(){ refreshMapButtons(); document.getElementById('mapCurrentLabel').textContent=`Текущая карта: ${mapNames[state.currentMap]||'Деревня'}`; mapModal.classList.add('active'); }
+  function refreshMapButtons(){
+    const specs=[['village','mapVillageBtn',0],['city','mapCityBtn',10000],['forest','mapForestBtn',1000]];
+    for(const [map,id,cost] of specs){const btn=document.getElementById(id);const owned=state.ownedMaps.includes(map);btn.textContent=`${map==='village'?'🏚️ ДЕРЕВНЯ':map==='city'?'🏙️ ГОРОД':'🌲 ЛЕС'} — ${owned?(state.currentMap===map?'ВЫБРАНА':'КУПЛЕНО'):(cost+'$')}`;btn.disabled=!owned&&state.money<cost;}
+  }
+  function chooseMap(map){
+    if(!['village','city','forest'].includes(map)) return;
+    const prices={village:0,city:10000,forest:1000};
+    if(!state.ownedMaps.includes(map)){
+      const cost=prices[map];
+      if(state.money<cost){showToast(`Не хватает ${cost-state.money}$ для покупки карты.`);return;}
+      state.money-=cost;state.ownedMaps.push(map);
+      if(map==='forest')state.questFlags.forestBought=true;
+      showToast(`🗺️ Карта «${mapNames[map]}» куплена!`);
+    }
+    state.currentMap=map; state.animals=[]; state.deer=null; state.animalSpawnTimer=5;
+    if(threeReady) rebuildMap3D();
+    document.getElementById('mapCurrentLabel').textContent=`Текущая карта: ${mapNames[map]}`;
+    checkQuestProgress(); saveProgress(); updateHUD(); refreshMapButtons();
+    if(map==='village' && state.npcEncounterPending && !state.npcIntroDone) showNpcEncounter();
+    mapModal.classList.remove('active');
+  }
+  document.getElementById('lobbyMapBtn').addEventListener('click',openMapModal);
+  document.getElementById('closeMapBtn').addEventListener('click',()=>mapModal.classList.remove('active'));
+  document.getElementById('mapVillageBtn').addEventListener('click',()=>chooseMap('village'));
+  document.getElementById('mapCityBtn').addEventListener('click',()=>chooseMap('city'));
+  document.getElementById('mapForestBtn').addEventListener('click',()=>chooseMap('forest'));
+
+  document.getElementById('continueBtn').addEventListener('click', () => {
+    waveModal.classList.remove('active');
+    if(state.npcEncounterPending && state.currentMap==='village' && !state.npcIntroDone){showNpcEncounter();return;}
+    if(state.npcCampEncounterPending){beginNpcDialogue('return');return;}
+    state.paused = false;
+    setupWave(state.wave + 1);
+    saveProgress();
+  });
+
+  document.getElementById('claimChestBtn').addEventListener('click', () => {
+    state.money += state.pendingChestReward;
+    state.pendingChestReward = 0;
+    chestModal.classList.remove('active');
+    updateHUD();
+    saveProgress();
+    if (lobbyActive) { openLobby(); return; }
+    checkWaveCompletion();
+  });
+
+  document.getElementById('restartBtn').addEventListener('click', () => {
+    endModal.classList.remove('active');
+    // Если игрок уже прошёл контрольную точку, возвращаем его к последней сохранённой волне.
+    const restartAt = state.checkpointWave > 1 && state.wave >= state.checkpointWave
+      ? state.checkpointWave : state.wave;
+    state.hp = state.maxHp;
+    state.lane = 1;
+    state.bullets = [];
+    state.particles = [];
+    state.paused = false;
+    state.gameOver = false;
+    setupWave(restartAt);
+    saveProgress();
+    showToast(`🔁 Начинаем с волны ${restartAt}. Деньги, оружие и улучшения сохранены!`);
+  });
+
+  function checkWaveCompletion() {
+    // На каждой десятой волне сначала обязательно появляется босс.
+    // Не показываем окно завершения, пока босс не был вызван и не побеждён.
+    if (state.wave % 10 === 0 && !state.bossSpawnedThisWave) return;
+    if (state.spawnQueue <= 0 && state.enemies.length === 0 && !chestModal.classList.contains('active')) {
+      updateLeaderboard(playerNick, state.wave);
+      if (state.wave % 10 === 0 && state.wave < state.maxWaves) {
+        state.checkpointWave = Math.max(state.checkpointWave, state.wave + 1);
+        showToast(`💾 Контрольная точка сохранена: волна ${state.checkpointWave}!`);
+      }
+      if(state.wave>=10 && !state.npcIntroDone && !state.questsUnlocked){
+        if(state.currentMap==='village'){state.npcEncounterPending=true;}else{state.npcEncounterPending=true;}
+      }
+      if(state.wave>=20 && state.questsUnlocked && state.questFlags.rewarded.length===5 && !state.campUnlocked){state.npcCampEncounterPending=true;}
+      saveProgress();
+      if (state.wave >= state.maxWaves) {
+        state.gameOver = true;
+        document.getElementById('endTitle').textContent = '🏆 ПОБЕДА!';
+        document.getElementById('endDesc').textContent = 'Ты прошёл все 100 волн и зачистил дорогу от зомби!';
+        endModal.classList.add('active');
+      } else {
+        state.paused = true;
+        document.getElementById('waveTitle').textContent = `Волна ${state.wave} пройдена!`;
+        document.getElementById('waveDesc').textContent = `Награда за зомби сейчас: ${getZombieReward(state.wave + 1)}$. Можешь заглянуть в магазин перед боем.`;
+        waveModal.classList.add('active');
+      }
+    }
+  }
+
+  function applyDamageToPlayer(dmg) {
+    if (state.hasArmor) {
+      const saved = Math.random() < 0.55;
+      state.hasArmor = false;
+      if (saved) {
+        showToast('🛡️ Броня спасла от удара и сломалась!');
+        updateHUD();
+        return;
+      } else {
+        showToast('💥 Броня не выдержала и сломалась!');
+      }
+    }
+    state.hp -= dmg;
+    if (state.hp <= 0) {
+      state.hp = 0;
+      // Откатываем только деньги, заработанные в текущей волне.
+      state.money = Math.max(0, state.waveStartMoney);
+      state.gameOver = true;
+      updateLeaderboard(playerNick, Math.max(0, state.wave - 1));
+      saveProgress();
+      updateHUD();
+      document.getElementById('endTitle').textContent = '💀 Вы погибли';
+      document.getElementById('endDesc').textContent = `Ты дошёл до волны ${state.wave}. Последняя контрольная точка: ${state.checkpointWave}. При продолжении начнёшь с неё. Деньги, заработанные в проигранной волне, теряются; прежние покупки и улучшения сохраняются.`;
+      endModal.classList.add('active');
+    } else {
+      showToast(`⚠️ Получен урон! Осталось ХП: ${state.hp}`);
+      updateHUD();
+    }
+  }
+
+  function spawnParticles(x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+      state.particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 160,
+        vy: (Math.random() - 0.5) * 160 - 40,
+        life: 0.35 + Math.random() * 0.25,
+        color
+      });
+    }
+  }
+
+  function project(laneOffset, z) {
+    const horizonY = height * 0.36;
+    const bottomY = height * 0.88;
+    const persp = Math.pow(1 - z, 1.35);
+    const screenY = horizonY + (bottomY - horizonY) * persp;
+    const roadHalfWidth = (width * 0.44) * (0.14 + 0.86 * persp);
+    const screenX = width * 0.5 + laneOffset * roadHalfWidth;
+    const scale = 0.16 + 0.84 * persp;
+    return { x: screenX, y: screenY, scale, roadHalfWidth };
+  }
+
+  function laneToOffset(lane) {
+    return (lane - 1) * 0.62;
+  }
+
+  let lastTime = performance.now();
+  function update(dt) {
+    const now = performance.now();
+    const weapon = WEAPONS[state.equippedWeapon];
+    if (now - state.lastShotTime < getWeaponCooldown(weapon) / (state.speedMultiplier || 1)) {
+      fireBtn.classList.add('cooldown');
+    } else {
+      fireBtn.classList.remove('cooldown');
+      if (state.isFiringHeld && !state.paused && !state.gameOver) {
+        shoot();
+      }
+    }
+
+    if (state.paused || state.gameOver) return;
+
+    state.roadScroll = (state.roadScroll + dt * 1.6) % 1;
+    if (state.muzzleFlash > 0) state.muzzleFlash -= dt;
+
+    if (state.spawnQueue > 0) {
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        spawnEnemy(false);
+        state.spawnQueue--;
+        state.spawnTimer = Math.max(0.21, 0.72 - state.wave * 0.005);
+        updateHUD();
+      }
+    } else if (state.wave % 10 === 0 && !state.bossSpawnedThisWave && state.enemies.length === 0) {
+      state.bossSpawnedThisWave = true;
+      spawnEnemy(true);
+      showToast('👹 ПОЯВИЛСЯ БОСС ВОЛНЫ!');
+      updateHUD();
+    }
+
+    if((state.currentMap||'village')==='forest') {
+      state.animalSpawnTimer=(state.animalSpawnTimer||0)-dt;
+      if(state.animalSpawnTimer<=0 && state.animals.length<1){
+        const kinds=['deer','rabbit','wolf']; const kind=kinds[Math.floor(Math.random()*kinds.length)];
+        state.animals.push({kind,x:-5.2,z:-16.5,speed:kind==='rabbit'?3.1:2.35,claimed:false});
+        state.animalSpawnTimer=12+Math.random()*12;
+      }
+    }
+    for(let i=state.animals.length-1;i>=0;i--){const a=state.animals[i];a.x+=a.speed*dt;if(a.x>5.3)state.animals.splice(i,1);}
+    if (state.deer) { state.deer.x += state.deer.speed * dt; if (state.deer.x > 1.8) state.deer = null; }
+    if(state.damageBoostUntil && now>=state.damageBoostUntil){state.damageBoostUntil=0;updateHUD();}
+
+    for (let i = state.bullets.length - 1; i >= 0; i--) {
+      const b = state.bullets[i];
+      b.z += b.speed * dt;
+      if (b.z > 1.05) {
+        state.bullets.splice(i, 1);
+        continue;
+      }
+
+      let hit = false;
+      state.enemies.sort((a, c) => a.z - c.z);
+      for (let j = 0; j < state.enemies.length; j++) {
+        const en = state.enemies[j];
+        const hitLane = en.type === 'boss' ? Math.abs(en.lane - b.lane) <= 0.6 : en.lane === b.lane;
+        if (hitLane && Math.abs(en.z - b.z) < 0.065) {
+          en.hp -= b.damage;
+          en.hitFlash = 0.1;
+          playHitSound();
+          const p = project(laneToOffset(en.lane), en.z);
+          spawnParticles(p.x, p.y - 30 * p.scale, en.type === 'armored' ? '#94a3b8' : '#ef4444', 6);
+          hit = true;
+
+          if (en.hp <= 0) {
+            state.enemies.splice(j, 1);
+            if (en.type !== 'boss') registerZombieKill();
+            if (en.type === 'boss') {
+              const rewards = [500, 1000, 2000, 5000];
+              const reward = rewards[Math.floor(Math.random() * rewards.length)];
+              state.pendingChestReward = reward;
+              state.paused = true;
+              document.getElementById('chestDesc').textContent = `Босс повержен! В сундуке оказалось ${reward}$!`;
+              chestModal.classList.add('active');
+            } else {
+              state.money += getZombieReward(state.wave);
+            }
+            updateHUD();
+            checkWaveCompletion();
+          }
+          break;
+        }
+      }
+      if (hit) state.bullets.splice(i, 1);
+    }
+
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const en = state.enemies[i];
+      en.z -= en.speed * dt;
+      // Каждый зомби остаётся на той дорожке, на которой появился.
+      // spawnLane хранит исходную дорожку; lane оставлен для совместимости
+      // с отрисовкой, попаданиями и старым форматом объектов.
+      if (en.spawnLane === undefined) en.spawnLane = en.lane;
+      en.lane = Math.max(0, Math.min(2, Math.round(Number(en.spawnLane) || 0)));
+      if (en.hitFlash > 0) en.hitFlash -= dt;
+
+      if (en.z <= 0.04) {
+        state.enemies.splice(i, 1);
+        applyDamageToPlayer(en.damage);
+        updateHUD();
+        if (!state.gameOver) checkWaveCompletion();
+      }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 320 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+
+    if (WEATHERS[state.weatherIndex] === 'Дождь') {
+      for (const d of state.rainDrops) {
+        d.y += d.speed;
+        d.x -= 1.5;
+        if (d.y > height) {
+          d.y = -20;
+          d.x = Math.random() * width;
+        }
+      }
+    }
+  }
+
+  canvas.addEventListener('pointerdown',(event)=>{
+    if(state.paused||state.gameOver||!state.animals.length)return;
+    const rect=canvas.getBoundingClientRect(),px=(event.clientX-rect.left)*(canvas.width/rect.width),py=(event.clientY-rect.top)*(canvas.height/rect.height);
+    for(let i=state.animals.length-1;i>=0;i--){const a=state.animals[i],p=project((a.x/5.2)*.62,.45);if(Math.hypot(px-p.x,py-(p.y-22*p.scale))<42*p.scale){state.animals.splice(i,1);state.damageBoostUntil=performance.now()+5000;updateHUD();showToast('⚡ БУСТ УРОНА +2 НА 5 СЕКУНД!');break;}}
+  });
+
+  function draw() {
+    const timeName = TIME_CYCLES[state.timeIndex];
+    const weatherName = WEATHERS[state.weatherIndex];
+    const horizonY = height * 0.36;
+
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    if (timeName === 'День') {
+      skyGrad.addColorStop(0, '#1d4ed8');
+      skyGrad.addColorStop(1, '#93c5fd');
+    } else if (timeName === 'Закат') {
+      skyGrad.addColorStop(0, '#311042');
+      skyGrad.addColorStop(0.6, '#be185d');
+      skyGrad.addColorStop(1, '#fb923c');
+    } else {
+      skyGrad.addColorStop(0, '#020617');
+      skyGrad.addColorStop(1, '#1e293b');
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, horizonY);
+
+    ctx.beginPath();
+    ctx.arc(width * 0.78, horizonY * 0.35, 24, 0, Math.PI * 2);
+    ctx.fillStyle = timeName === 'Ночь' ? '#f8fafc' : (timeName === 'Закат' ? '#fde047' : '#fef08a');
+    ctx.fill();
+
+    ctx.fillStyle = timeName === 'Ночь' ? '#062c19' : (timeName === 'Закат' ? '#14532d' : '#15803d');
+    ctx.fillRect(0, horizonY, width, height - horizonY);
+
+    // Мягкое освещение горизонта и глубина сцены.
+    const horizonGlow = ctx.createRadialGradient(width * 0.5, horizonY, 8, width * 0.5, horizonY, width * 0.72);
+    horizonGlow.addColorStop(0, timeName === 'Ночь' ? 'rgba(96,165,250,0.13)' : 'rgba(253,230,138,0.20)');
+    horizonGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = horizonGlow;
+    ctx.fillRect(0, 0, width, height);
+
+    const topL = project(-1, 1);
+    const topR = project(1, 1);
+    const botL = project(-1, 0);
+    const botR = project(1, 0);
+
+    ctx.beginPath();
+    ctx.moveTo(topL.x, topL.y);
+    ctx.lineTo(topR.x, topR.y);
+    ctx.lineTo(botR.x, botR.y);
+    ctx.lineTo(botL.x, botL.y);
+    ctx.closePath();
+    const roadGradient = ctx.createLinearGradient(0, horizonY, 0, height);
+    roadGradient.addColorStop(0, timeName === 'Ночь' ? '#475569' : '#64748b');
+    roadGradient.addColorStop(0.55, '#334155');
+    roadGradient.addColorStop(1, '#1e293b');
+    ctx.fillStyle = roadGradient;
+    ctx.fill();
+
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(topL.x, topL.y);
+    ctx.lineTo(botL.x, botL.y);
+    ctx.moveTo(topR.x, topR.y);
+    ctx.lineTo(botR.x, botR.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 3;
+    [-0.31, 0.31].forEach(divOffset => {
+      for (let seg = 0; seg < 10; seg++) {
+        const z1 = ((seg / 10) + (1 - state.roadScroll) * 0.1) % 1;
+        const z2 = Math.min(1, z1 + 0.045);
+        if (z2 > z1) {
+          const p1 = project(divOffset, z1);
+          const p2 = project(divOffset, z2);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+      }
+    });
+
+    for (let i = 7; i >= 0; i--) {
+      const z = ((i / 8) + (1 - state.roadScroll) * 0.125) % 1;
+      const leftPos = project(-1.45, z);
+      const rightPos = project(1.45, z);
+      const s = leftPos.scale;
+
+      const houseW = 72 * s;
+      const houseH = 68 * s;
+      ctx.fillStyle = timeName === 'Ночь' ? '#1e1b4b' : '#b45309';
+      ctx.fillRect(leftPos.x - houseW, leftPos.y - houseH, houseW, houseH);
+      ctx.beginPath();
+      ctx.moveTo(leftPos.x - houseW - 6 * s, leftPos.y - houseH);
+      ctx.lineTo(leftPos.x - houseW / 2, leftPos.y - houseH - 28 * s);
+      ctx.lineTo(leftPos.x + 6 * s, leftPos.y - houseH);
+      ctx.closePath();
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fill();
+      ctx.fillStyle = timeName === 'Ночь' ? '#fde047' : '#bae6fd';
+      ctx.fillRect(leftPos.x - houseW * 0.7, leftPos.y - houseH * 0.65, 18 * s, 18 * s);
+
+      const trunkW = 12 * s;
+      const trunkH = 38 * s;
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(rightPos.x + 15 * s, rightPos.y - trunkH, trunkW, trunkH);
+      ctx.beginPath();
+      ctx.arc(rightPos.x + 21 * s, rightPos.y - trunkH - 18 * s, 28 * s, 0, Math.PI * 2);
+      ctx.fillStyle = timeName === 'Ночь' ? '#064e3b' : '#166534';
+      ctx.fill();
+    }
+
+    if (state.deer) {
+      const dp = project(state.deer.x, state.deer.z);
+      const ds = dp.scale;
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(dp.x - 22 * ds, dp.y - 34 * ds, 44 * ds, 20 * ds);
+      ctx.fillRect(dp.x - 18 * ds, dp.y - 14 * ds, 5 * ds, 14 * ds);
+      ctx.fillRect(dp.x + 13 * ds, dp.y - 14 * ds, 5 * ds, 14 * ds);
+      ctx.fillRect(dp.x + 16 * ds, dp.y - 48 * ds, 14 * ds, 16 * ds);
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 2 * ds;
+      ctx.beginPath();
+      ctx.moveTo(dp.x + 22 * ds, dp.y - 48 * ds);
+      ctx.lineTo(dp.x + 18 * ds, dp.y - 62 * ds);
+      ctx.moveTo(dp.x + 25 * ds, dp.y - 48 * ds);
+      ctx.lineTo(dp.x + 30 * ds, dp.y - 62 * ds);
+      ctx.stroke();
+    }
+
+    if((state.currentMap||'village')==='forest'){
+      for(const a of state.animals){const p=project((a.x/5.2)*.62,.45),sc=p.scale;ctx.fillStyle=a.kind==='rabbit'?'#d6c6a8':(a.kind==='wolf'?'#64748b':'#9a6a3d');ctx.beginPath();ctx.ellipse(p.x,p.y-18*sc,22*sc,12*sc,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(p.x+17*sc,p.y-30*sc,8*sc,0,Math.PI*2);ctx.fill();if(a.kind==='deer'){ctx.strokeStyle='#fef3c7';ctx.lineWidth=2*sc;ctx.beginPath();ctx.moveTo(p.x+15*sc,p.y-38*sc);ctx.lineTo(p.x+10*sc,p.y-52*sc);ctx.moveTo(p.x+19*sc,p.y-38*sc);ctx.lineTo(p.x+25*sc,p.y-52*sc);ctx.stroke();}}
+    }
+
+    const sortedEnemies = [...state.enemies].sort((a, b) => b.z - a.z);
+    for (const en of sortedEnemies) {
+      const ep = project(laneToOffset(en.lane), en.z);
+      const s = ep.scale;
+
+      if (en.type === 'boss') {
+        const bw = 76 * s;
+        const bh = 115 * s;
+        ctx.fillStyle = en.hitFlash > 0 ? '#ffffff' : '#581c87';
+        ctx.fillRect(ep.x - bw / 2, ep.y - bh, bw, bh);
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(ep.x - bw * 0.42, ep.y - bh * 0.8, bw * 0.84, bh * 0.35);
+        ctx.fillStyle = '#3b0764';
+        ctx.fillRect(ep.x - bw * 0.3, ep.y - bh - 24 * s, bw * 0.6, 24 * s);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(ep.x - 14 * s, ep.y - bh - 16 * s, 8 * s, 6 * s);
+        ctx.fillRect(ep.x + 6 * s, ep.y - bh - 16 * s, 8 * s, 6 * s);
+      } else if (en.type === 'armored') {
+        const zw = 44 * s;
+        const zh = 76 * s;
+        ctx.fillStyle = en.hitFlash > 0 ? '#ffffff' : '#334155';
+        ctx.fillRect(ep.x - zw / 2, ep.y - zh, zw, zh);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(ep.x - zw * 0.44, ep.y - zh * 0.78, zw * 0.88, zh * 0.45);
+        ctx.fillStyle = '#4d7c0f';
+        ctx.fillRect(ep.x - 13 * s, ep.y - zh - 20 * s, 26 * s, 20 * s);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(ep.x - 15 * s, ep.y - zh - 23 * s, 30 * s, 10 * s);
+      } else {
+        const zw = 40 * s;
+        const zh = 72 * s;
+        ctx.fillStyle = en.hitFlash > 0 ? '#ffffff' : '#1e3a8a';
+        ctx.fillRect(ep.x - zw / 2, ep.y - zh, zw, zh);
+        ctx.fillStyle = '#65a30d';
+        ctx.fillRect(ep.x - 12 * s, ep.y - zh - 19 * s, 24 * s, 19 * s);
+        ctx.fillRect(ep.x - zw / 2 - 8 * s, ep.y - zh * 0.72, 8 * s, 26 * s);
+        ctx.fillRect(ep.x + zw / 2, ep.y - zh * 0.72, 8 * s, 26 * s);
+      }
+
+      const barW = (en.type === 'boss' ? 84 : 46) * s;
+      const barH = 6 * s;
+      const barY = ep.y - (en.type === 'boss' ? 148 : 100) * s;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(ep.x - barW / 2, barY, barW, barH);
+      ctx.fillStyle = en.type === 'boss' ? '#f59e0b' : '#ef4444';
+      ctx.fillRect(ep.x - barW / 2, barY, barW * Math.max(0, en.hp / en.maxHp), barH);
+    }
+
+    for (const b of state.bullets) {
+      const bp = project(laneToOffset(b.lane), b.z);
+      ctx.beginPath();
+      ctx.arc(bp.x, bp.y - 36 * bp.scale, 6 * bp.scale, 0, Math.PI * 2);
+      ctx.fillStyle = state.equippedWeapon >= 5 ? '#38bdf8' : '#facc15';
+      ctx.fill();
+    }
+
+    const pp = project(laneToOffset(state.lane), 0.03);
+    const ps = pp.scale;
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(pp.x - 16 * ps, pp.y - 28 * ps, 12 * ps, 28 * ps);
+    ctx.fillRect(pp.x + 4 * ps, pp.y - 28 * ps, 12 * ps, 28 * ps);
+    ctx.fillStyle = '#3f6212';
+    ctx.fillRect(pp.x - 22 * ps, pp.y - 74 * ps, 44 * ps, 48 * ps);
+    ctx.fillStyle = state.hasArmor ? '#0284c7' : '#1a2e05';
+    ctx.fillRect(pp.x - 16 * ps, pp.y - 70 * ps, 32 * ps, 36 * ps);
+    ctx.fillStyle = '#365314';
+    ctx.beginPath();
+    ctx.arc(pp.x, pp.y - 84 * ps, 16 * ps, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(pp.x - 16 * ps, pp.y - 84 * ps, 32 * ps, 8 * ps);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(pp.x + 12 * ps, pp.y - 62 * ps, 8 * ps, 30 * ps);
+    if (state.muzzleFlash > 0) {
+      ctx.beginPath();
+      ctx.arc(pp.x + 16 * ps, pp.y - 68 * ps, 14 * ps, 0, Math.PI * 2);
+      ctx.fillStyle = '#fef08a';
+      ctx.fill();
+    }
+
+    for (const pt of state.particles) {
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+    }
+
+    if (weatherName === 'Дождь') {
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (const d of state.rainDrops) {
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x - 3, d.y + d.len);
+      }
+      ctx.stroke();
+    } else if (weatherName === 'Туман') {
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.28)';
+      ctx.fillRect(0, horizonY - 20, width, height - horizonY + 20);
+    }
+
+    // Лёгкая виньетка по краям кадра для более объёмной картинки.
+    const vignette = ctx.createRadialGradient(width * 0.5, height * 0.48, Math.min(width, height) * 0.22, width * 0.5, height * 0.48, Math.max(width, height) * 0.72);
+    vignette.addColorStop(0, 'rgba(0,0,0,0)');
+    vignette.addColorStop(1, 'rgba(2,6,23,0.38)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+
+  // Трёхмерная сцена от третьего лица. Игровая логика и ключи сохранений остаются прежними.
+  let renderer3D = null, scene3D = null, camera3D = null, player3D = null;
+  let roadMarks3D = [], enemyMeshes3D = new Map(), bulletMeshes3D = new Map();
+  let trees3D = [], muzzleLight3D = null, threeReady = false, mapGroup3D = null, volodya3D = null;
+  let animalMeshes3D = new Map();
+  let grenadeMesh3D = null, grenadeBurst3D = null;
+  const laneWorldX = lane => (lane - 1) * 2.45;
+  const enemyWorldZ = z => -2 - z * 42;
+  const bulletWorldZ = z => -1 - z * 38;
+
+  function mat3D(color, roughness=0.82, metalness=0) {
+    return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  }
+  function box3D(parent, x,y,z, sx,sy,sz, material) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz), material);
+    mesh.position.set(x,y,z); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
+  }
+  function makeHumanoid3D(kind) {
+    const g = new THREE.Group();
+    const boss = kind === 'boss', armored = kind === 'armored';
+    const skin = mat3D(boss ? 0x7f2925 : (armored ? 0x64748b : 0x718b45));
+    const cloth = mat3D(boss ? 0x43204f : (armored ? 0x334155 : 0x293d32));
+    const dark = mat3D(0x17202b), metal = mat3D(0x9ca3af,0.42,0.5);
+    const eye = mat3D(0xff3838,0.3), wound = mat3D(0x3b1717), strap = mat3D(0x66513b);
+    const scale = boss ? 1.65 : 1;
+    // Более выразительный силуэт зомби с округлой головой и отдельными конечностями.
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.34*scale,.48*scale,3,7),cloth);
+    torso.position.set(0,1.12*scale,0); torso.castShadow=true; g.add(torso);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(.13*scale,.16*scale,.22*scale,7),skin);
+    neck.position.y=1.62*scale; g.add(neck);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.29*scale,12,9),skin);
+    head.position.set(0,1.91*scale,.015); head.castShadow=true; g.add(head);
+    for (const x of [-.12,.12]) { const e=new THREE.Mesh(new THREE.SphereGeometry(.045*scale,7,5),eye); e.position.set(x*scale,1.94*scale,.255*scale); g.add(e); }
+    const mouth=new THREE.Mesh(new THREE.BoxGeometry(.19*scale,.045*scale,.025*scale),wound); mouth.position.set(0,1.76*scale,.27*scale); g.add(mouth);
+    for (const x of [-.22,.22]) {
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(.115*scale,.14*scale,.68*scale,7),dark); leg.position.set(x*scale,.39*scale,0); leg.castShadow=true; g.add(leg);
+      const boot=new THREE.Mesh(new THREE.BoxGeometry(.25*scale,.16*scale,.38*scale),mat3D(0x171b20)); boot.position.set(x*scale,.09*scale,.07*scale); g.add(boot);
+      const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.17*scale,8,6),skin); shoulder.position.set(x*2*scale,1.42*scale,0); g.add(shoulder);
+      const arm=new THREE.Mesh(new THREE.CylinderGeometry(.095*scale,.12*scale,.58*scale,7),skin); arm.position.set(x*2.12*scale,1.08*scale,.015); arm.rotation.z=x<0?-.12:.12; arm.castShadow=true; g.add(arm);
+    }
+    const belt=new THREE.Mesh(new THREE.BoxGeometry(.62*scale,.11*scale,.39*scale),strap); belt.position.set(0,.78*scale,.015); g.add(belt);
+    const patch=new THREE.Mesh(new THREE.BoxGeometry(.18*scale,.23*scale,.025*scale),wound); patch.position.set(.13*scale,1.2*scale,.31*scale); patch.rotation.z=-.22; g.add(patch);
+    if (armored || boss) {
+      const plate=new THREE.Mesh(new THREE.BoxGeometry(.76*scale,.43*scale,.13*scale),metal); plate.position.set(0,1.25*scale,.27*scale); plate.castShadow=true; g.add(plate);
+      const helmet=new THREE.Mesh(new THREE.SphereGeometry(.34*scale,10,6,0,Math.PI*2,0,Math.PI*.52),metal); helmet.position.set(0,2.12*scale,0); helmet.castShadow=true; g.add(helmet);
+      for(const x of [-.25,.25]) { const rivet=new THREE.Mesh(new THREE.SphereGeometry(.035*scale,6,5),dark); rivet.position.set(x*scale,1.28*scale,.345*scale); g.add(rivet); }
+    }
+    g.userData.baseY=0; return g;
+  }
+  function makePlayerModel3D(skinName) {
+    const g = new THREE.Group();
+    const skin = mat3D(0x9b7653), dark = mat3D(0x202833), boot = mat3D(0x171b20);
+    let shirt, pants, accent;
+    if (skinName === 'bum') { shirt=mat3D(0x6b6257); pants=mat3D(0x393a3b); accent=mat3D(0x8a6b45); }
+    else if (skinName === 'stalker') { shirt=mat3D(0x39463d); pants=mat3D(0x252f2b); accent=mat3D(0x87917a); }
+    else { shirt=mat3D(0x315b38); pants=mat3D(0x354334); accent=mat3D(0x5b4632); }
+    box3D(g,0,1.08,0,.72,.88,.38,shirt);
+    box3D(g,0,1.83,0,.48,.48,.42,skin);
+    box3D(g,-.23,.38,0,.22,.72,.28,pants); box3D(g,.23,.38,0,.22,.72,.28,pants);
+    box3D(g,-.48,1.12,0,.2,.72,.22,skin); box3D(g,.48,1.12,0,.2,.72,.22,skin);
+    box3D(g,-.23,.08,.08,.28,.16,.42,boot); box3D(g,.23,.08,.08,.28,.16,.42,boot);
+    if (skinName === 'military') {
+      const helmet= new THREE.Mesh(new THREE.SphereGeometry(.29,12,8,0,Math.PI*2,0,Math.PI*.58),mat3D(0x344c31)); helmet.position.set(0,2.08,0); helmet.castShadow=true; g.add(helmet);
+      box3D(g,0,1.1,-.28,.48,.62,.18,accent);
+      box3D(g,-.38,1.45,.02,.1,.18,.12,mat3D(0x253c2b));
+    } else if (skinName === 'bum') {
+      box3D(g,0,1.48,-.27,.52,.45,.2,accent);
+      box3D(g,-.05,2.02,0,.56,.12,.48,mat3D(0x574b42));
+      box3D(g,.49,1.0,0,.13,.45,.16,accent);
+    } else {
+      box3D(g,0,1.12,-.3,.5,.68,.22,mat3D(0x202a26));
+      const mask=mat3D(0x9ba58d,.45); box3D(g,0,1.79,.23,.34,.2,.12,mask);
+      const glass=mat3D(0x253c36,.2,.5); box3D(g,-.1,1.86,.3,.11,.08,.035,glass); box3D(g,.1,1.86,.3,.11,.08,.035,glass);
+      box3D(g,0,1.52,.23,.2,.12,.1,mat3D(0x6b7568));
+    }
+    const gun=box3D(g,.43,1.28,-.35,.16,.16,.95,mat3D(0x202832,.45,.65)); gun.rotation.x=-.04; g.userData.gun=gun;
+    return g;
+  }
+  function rebuildPlayerModel3D() {
+    if (!scene3D || !player3D) return;
+    const old=player3D; const pos=old.position.clone(); scene3D.remove(old);
+    player3D=makePlayerModel3D(state.playerSkin || 'military'); player3D.position.copy(pos); scene3D.add(player3D);
+    muzzleLight3D=new THREE.PointLight(0xffc15a,0,5); muzzleLight3D.position.set(.5,1.4,-1.2); player3D.add(muzzleLight3D);
+  }
+
+  function makeVolodya3D(){
+    const g=new THREE.Group();
+    const coat=mat3D(0x5b4636), coatLight=mat3D(0x796047), skin=mat3D(0xc99d78), hair=mat3D(0xb9b8ad), beard=mat3D(0xaaa99f), boots=mat3D(0x302820), dark=mat3D(0x30251e);
+    // Старик в длинном поношенном пальто.
+    box3D(g,0,1.02,0,.78,1.05,.42,coat);
+    box3D(g,0,1.45,.015,.72,.16,.44,coatLight);
+    box3D(g,-.24,.35,0,.23,.62,.27,boots); box3D(g,.24,.35,0,.23,.62,.27,boots);
+    box3D(g,-.48,1.05,.02,.2,.72,.22,coat); box3D(g,.48,1.05,.02,.2,.72,.22,coat);
+    // Голова, седые волосы, усы и длинная борода.
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.31,16,12),skin);head.position.set(0,1.86,.02);g.add(head);
+    const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.325,16,10,0,Math.PI*2,0,Math.PI*.56),hair);hairCap.position.set(0,2.0,.015);g.add(hairCap);
+    const beardMesh=new THREE.Mesh(new THREE.ConeGeometry(.235,.48,9),beard);beardMesh.position.set(0,1.57,.18);beardMesh.rotation.x=-.12;g.add(beardMesh);
+    for(const x of [-.13,.13]){
+      const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),dark);eye.position.set(x,1.9,.295);g.add(eye);
+      const brow=new THREE.Mesh(new THREE.BoxGeometry(.11,.035,.04),hair);brow.position.set(x,1.97,.29);brow.rotation.z=x<0?-.12:.12;g.add(brow);
+    }
+    const nose=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),skin);nose.position.set(0,1.82,.32);g.add(nose);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(.28,.31,.12,12),mat3D(0x554331));cap.position.set(0,2.17,.01);g.add(cap);
+    const cane=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,1.08,8),mat3D(0x6b4427));cane.position.set(.62,.55,.12);cane.rotation.z=-.08;g.add(cane);
+    const handle=new THREE.Mesh(new THREE.TorusGeometry(.09,.025,6,12,Math.PI),mat3D(0x6b4427));handle.position.set(.62,1.08,.12);handle.rotation.z=Math.PI;g.add(handle);
+    g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    g.userData.baseY=0;
+    return g;
+  }
+
+  function rebuildMap3D() {
+    if(!scene3D) return;
+    if(mapGroup3D){ scene3D.remove(mapGroup3D); mapGroup3D.traverse(o=>{if(o.isMesh){o.geometry?.dispose(); if(Array.isArray(o.material))o.material.forEach(m=>m.dispose()); else o.material?.dispose();}}); }
+    mapGroup3D=new THREE.Group(); scene3D.add(mapGroup3D);
+    const map=state.currentMap||'village';
+    const tree=(x,z,scale=1)=>{
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.24*scale,2.1*scale,7),mat3D(0x55351f)); trunk.position.set(x,1.05*scale,z); trunk.castShadow=true; mapGroup3D.add(trunk);
+      const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35*scale,3.5*scale,7),mat3D(map==='forest'?0x0b482b:0x174d32)); crown.position.set(x,3.0*scale,z); crown.castShadow=true; mapGroup3D.add(crown);
+    };
+    if(map==='forest'){
+      for(let i=0;i<34;i++){const z=7-(i*5.2),side=i%2?1:-1;tree(side*(6.4+(i%4)*1.3),z,.9+(i%3)*.12);}
+      for(let i=0;i<9;i++){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.55+(i%3)*.18,0),mat3D(0x56645a));rock.position.set((i%2?1:-1)*(6.1+(i%3)),.35,2-i*8);rock.castShadow=true;mapGroup3D.add(rock);}
+      scene3D.background.set(0x789b83); scene3D.fog.color.set(0x789b83);
+    } else if(map==='city'){
+      const concrete=[0x626a70,0x777d80,0x4b555d,0x8a8176];
+      for(let i=0;i<14;i++){const z=6-i*7.8,side=i%2?1:-1,x=side*(8+(i%3)*1.1),h=3.4+(i%4)*.85;const b=new THREE.Group();
+        const body=new THREE.Mesh(new THREE.BoxGeometry(3.4,h,3.2),mat3D(concrete[i%concrete.length]));body.position.y=h/2;body.castShadow=true;b.add(body);
+        const roof=new THREE.Mesh(new THREE.BoxGeometry(3.6,.18,3.4),mat3D(0x343b40));roof.position.y=h+.05;b.add(roof);
+        for(let w=0;w<3;w++){const win=new THREE.Mesh(new THREE.BoxGeometry(.52,.58,.04),mat3D(i%3===0?0x18232b:0x252b30));win.position.set(-.85+w*.85,h*.58,1.62);b.add(win);}
+        if(i%3===0){const hole=new THREE.Mesh(new THREE.BoxGeometry(1.15,.85,.08),mat3D(0x252a2d));hole.position.set(.5,h*.28,1.64);b.add(hole);}
+        b.position.set(x,0,z);mapGroup3D.add(b);
+        if(i%2===0){const rubble=new THREE.Mesh(new THREE.DodecahedronGeometry(.75,0),mat3D(0x65615b));rubble.position.set(x-side*2,.35,z+2);rubble.scale.set(1,.55,1.3);mapGroup3D.add(rubble);}
+      }
+      scene3D.background.set(0x87919b); scene3D.fog.color.set(0x87919b);
+    } else {
+      const houseMat=[mat3D(0x795548),mat3D(0x66515a),mat3D(0x8b6b45)];
+      for(let i=0;i<12;i++){const z=5-i*9.5,side=i%2?1:-1,x=side*(8.2+(i%3)*1.2),h=2.8+(i%3)*.65;const house=new THREE.Group();
+        box3D(house,0,h*.45,0,3.2,h*.9,2.8,houseMat[i%3]);const roof=new THREE.Mesh(new THREE.ConeGeometry(2.45,1.35,4),mat3D(0x542d2d));roof.position.y=h+.5;roof.rotation.y=Math.PI/4;roof.castShadow=true;house.add(roof);
+        const win=mat3D(0xffd77a,.3,0);box3D(house,-.72,h*.52,1.42,.48,.62,.06,win);box3D(house,.72,h*.52,1.42,.48,.62,.06,win);house.position.set(x,0,z);mapGroup3D.add(house);tree(side*(6.2+(i%2)),z-3,.72);}
+      scene3D.background.set(0x87b8df); scene3D.fog.color.set(0x87b8df);
+    }
+  }
+  function makeAnimal3D(animal){
+    const g=new THREE.Group(); const fur=mat3D(animal.kind==='rabbit'?0xc9b99b:animal.kind==='wolf'?0x777f86:0x9a6a3d);
+    const body=new THREE.Mesh(new THREE.SphereGeometry(animal.kind==='rabbit'?.34:.48,12,9),fur);body.scale.set(1,.72,1.25);body.position.y=.72;g.add(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(animal.kind==='rabbit'?.22:.28,10,8),fur);head.position.set(0,1.05,.42);g.add(head);
+    for(const x of [-.25,.25]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.48,6),fur);leg.position.set(x,.28,.18);g.add(leg);}
+    if(animal.kind==='deer'){for(const x of [-.12,.12]){const ant=new THREE.Mesh(new THREE.CylinderGeometry(.025,.045,.42,5),mat3D(0xead8b2));ant.position.set(x,1.42,.4);ant.rotation.z=x<0?-.3:.3;g.add(ant);}}
+    if(animal.kind==='rabbit'){for(const x of [-.1,.1]){const ear=new THREE.Mesh(new THREE.CapsuleGeometry(.055,.38,3,6),fur);ear.position.set(x,1.38,.42);ear.rotation.z=x<0?-.15:.15;g.add(ear);}}
+    g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.userData.animal=animal;}});return g;
+  }
+  function init3D() {
+    if (!window.THREE) return false;
+    try {
+      renderer3D = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer3D.domElement.id = 'threeScene';
+      const mobileQuality = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || window.innerWidth < 760;
+      renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 1.05 : 1.5));
+      renderer3D.setSize(window.innerWidth, window.innerHeight);
+      renderer3D.shadowMap.enabled = true;
+      renderer3D.shadowMap.type = THREE.PCFShadowMap;
+      renderer3D.outputColorSpace = THREE.SRGBColorSpace;
+      renderer3D.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer3D.toneMappingExposure = 1.12;
+      document.body.insertBefore(renderer3D.domElement, document.body.firstChild);
+      renderer3D.domElement.addEventListener('pointerdown', collectAnimalAtPointer);
+      canvas.style.display = 'none';
+      scene3D = new THREE.Scene();
+      scene3D.background = new THREE.Color(0x87b8df);
+      scene3D.fog = new THREE.Fog(0x87b8df, 30, 105);
+      camera3D = new THREE.PerspectiveCamera(63, window.innerWidth/window.innerHeight, 0.1, 180);
+      camera3D.position.set(0,5.8,9.5);
+      camera3D.lookAt(0,1,-8);
+      scene3D.add(new THREE.HemisphereLight(0xc9e6ff,0x24351e,2.0));
+      const sun = new THREE.DirectionalLight(0xffe6bd,2.6);
+      sun.position.set(-12,22,10); sun.castShadow = true;
+      sun.shadow.mapSize.set(mobileQuality ? 512 : 768, mobileQuality ? 512 : 768); sun.shadow.camera.left=-18; sun.shadow.camera.right=18; sun.shadow.camera.top=22; sun.shadow.camera.bottom=-22; sun.shadow.camera.near=1; sun.shadow.camera.far=55; sun.shadow.bias=-0.00025;
+      scene3D.add(sun);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat3D(0x294a2c));
+      ground.rotation.x=-Math.PI/2; ground.position.set(0,-0.08,-38); ground.receiveShadow=true; scene3D.add(ground);
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(9.4,120),mat3D(0x343b45,0.96));
+      road.rotation.x=-Math.PI/2; road.position.set(0,0,-42); road.receiveShadow=true; scene3D.add(road);
+      // Небольшие детали обочины добавляются один раз и используют простую геометрию.
+      const vergeMat=mat3D(0x49623b), stoneMat=mat3D(0x59615d);
+      for(let i=0;i<34;i++){
+        const side=i%2?1:-1, z=5-i*3.35, x=side*(5.2+(i%4)*.42);
+        const tuft=new THREE.Mesh(new THREE.ConeGeometry(.12+(i%3)*.035,.42+(i%4)*.08,4),vergeMat);
+        tuft.position.set(x,.19,z); tuft.rotation.z=side*.16; scene3D.add(tuft);
+        if(i%3===0){const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.18+(i%2)*.07,0),stoneMat);stone.position.set(x+side*.35,.12,z-1.1);stone.scale.y=.55;scene3D.add(stone);}
+      }
+      const edgeMat=mat3D(0xc4cbd2), lineMat=mat3D(0xe5e7eb);
+      for (const x of [-4.65,4.65]) { const edge=new THREE.Mesh(new THREE.BoxGeometry(.12,.035,120),edgeMat); edge.position.set(x,.03,-42); scene3D.add(edge); }
+      for (const x of [-1.22,1.22]) {
+        for (let i=0;i<24;i++) { const m=new THREE.Mesh(new THREE.BoxGeometry(.055,.025,1.65),lineMat); m.position.set(x,.025,7-i*4.8); scene3D.add(m); roadMarks3D.push(m); }
+      }
+      rebuildMap3D();
+      player3D=makePlayerModel3D(state.playerSkin || 'military');
+      scene3D.add(player3D);
+      volodya3D=makeVolodya3D(); volodya3D.position.set(5.35,0,-3.2); volodya3D.rotation.y=-0.12; volodya3D.scale.setScalar(.92); volodya3D.visible=false; scene3D.add(volodya3D);
+      muzzleLight3D=new THREE.PointLight(0xffc15a,0,5); muzzleLight3D.position.set(.5,1.4,-1.2); player3D.add(muzzleLight3D);
+      threeReady=true;
+      return true;
+    } catch(err) {
+      console.warn('3D renderer unavailable; using 2D fallback',err);
+      if(renderer3D){renderer3D.dispose();renderer3D.domElement.remove();}
+      canvas.style.display='block'; return false;
+    }
+  }
+  function sync3DObjects(collection, source, createFn, positionFn, scaleFn) {
+    const alive=new Set(source);
+    for(const [obj,mesh] of collection){ if(!alive.has(obj)){scene3D.remove(mesh); collection.delete(obj);} }
+    for(const obj of source){
+      let mesh=collection.get(obj);
+      if(!mesh){ mesh=createFn(obj); collection.set(obj,mesh); scene3D.add(mesh); }
+      const pos=positionFn(obj); mesh.position.set(pos.x,pos.y,pos.z);
+      if(scaleFn) mesh.scale.setScalar(scaleFn(obj));
+      const flashing = obj.hitFlash > 0;
+      if (mesh.userData.wasFlashing !== flashing) {
+        mesh.traverse(n=>{ if(n.isMesh && n.material && n.material.emissive) n.material.emissive.setHex(flashing ? 0x552222 : 0x000000); });
+        mesh.userData.wasFlashing = flashing;
+      }
+    }
+  }
+  function draw3D() {
+    if(!threeReady) return draw();
+    const night=state.timeIndex===2, sunset=state.timeIndex===1;
+    const sky=night?0x081326:(sunset?0x9a5260:0x87b8df);
+    scene3D.background.setHex(sky); scene3D.fog.color.setHex(night?0x111a2b:(sunset?0x9a5260:0x87b8df));
+    scene3D.fog.near=state.weatherIndex===2?10:30; scene3D.fog.far=state.weatherIndex===2?54:105;
+    const light=scene3D.children.find(o=>o.isDirectionalLight);
+    if(light){light.intensity=night?0.65:(sunset?1.45:2.6); light.color.setHex(night?0x9ab8ff:(sunset?0xffa66b:0xffe6bd));}
+    if(volodya3D){volodya3D.visible=state.currentMap==='village' && (state.npcEncounterPending || (state.npcIntroDone && !state.campUnlocked) || state.npcCampEncounterPending);}
+    player3D.position.set(laneWorldX(state.lane),0,1.0);
+    player3D.rotation.y=0;
+    const t=performance.now()*.008;
+    player3D.position.y=Math.abs(Math.sin(t))*0.025;
+    if(player3D.userData.gun) player3D.userData.gun.rotation.x=-.04+Math.sin(t)*.015;
+    sync3DObjects(enemyMeshes3D,state.enemies,
+      en=>makeHumanoid3D(en.type), en=>({x:laneWorldX(en.lane),y:0,z:enemyWorldZ(en.z)}), en=>en.type==='boss'?1.65:1);
+    sync3DObjects(bulletMeshes3D,state.bullets,
+      b=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.12,8,8),mat3D(state.equippedWeapon>=5?0x38bdf8:0xffd447,.25,.3));m.castShadow=true;return m;},
+      b=>({x:laneWorldX(b.lane),y:1.28,z:bulletWorldZ(b.z)}));
+    muzzleLight3D.intensity=state.muzzleFlash>0?5:0;
+    // Полёт гранаты; урон применяется ровно в кадре её взрыва.
+    if (state.grenadeFx) {
+      const fx = state.grenadeFx;
+      fx.age += 1/60;
+      const progress = Math.min(1, fx.age / fx.duration);
+      const startX = laneWorldX(fx.lane), endZ = -13.5;
+      if (!grenadeMesh3D) {
+        grenadeMesh3D = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(.22,12,10), mat3D(0x26352b,.45,.25));
+        body.castShadow = true; grenadeMesh3D.add(body);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(.2,.045,6,12), mat3D(0xfacc15,.35,.2));
+        band.rotation.x = Math.PI/2; grenadeMesh3D.add(band);
+        const pin = new THREE.Mesh(new THREE.SphereGeometry(.07,8,6), mat3D(0xd1d5db,.3,.6));
+        pin.position.set(.13,.16,0); grenadeMesh3D.add(pin);
+        scene3D.add(grenadeMesh3D);
+      }
+      grenadeMesh3D.visible = progress < .92;
+      grenadeMesh3D.position.set(startX + Math.sin(progress*Math.PI)*.45, .55 + Math.sin(progress*Math.PI)*2.1, 1 - progress*14.5);
+      grenadeMesh3D.rotation.set(progress*7, progress*10, progress*5);
+      if (progress >= .92 && !fx.resolved) {
+        fx.resolved = true;
+        if (grenadeMesh3D) grenadeMesh3D.visible = false;
+        resolveGrenadeExplosion(fx.lane);
+        if (!grenadeBurst3D) {
+          grenadeBurst3D = new THREE.Mesh(new THREE.SphereGeometry(.5,16,12), new THREE.MeshBasicMaterial({color:0xff9f1c,transparent:true,opacity:.9,wireframe:true,depthWrite:false}));
+          grenadeBurst3D.position.set(startX,.8,endZ);
+          grenadeBurst3D.userData.age = 0;
+          scene3D.add(grenadeBurst3D);
+        }
+      }
+      if (progress >= 1) {
+        state.grenadeFx = null;
+        if (grenadeMesh3D) { scene3D.remove(grenadeMesh3D); grenadeMesh3D.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material.dispose)o.material.dispose();}}); grenadeMesh3D=null; }
+      }
+    }
+    // Вспышка обновляется независимо от полёта, поэтому гарантированно удаляется.
+    if (grenadeBurst3D) {
+      grenadeBurst3D.userData.age += 1/60;
+      const burstAge = grenadeBurst3D.userData.age;
+      const duration = .28;
+      const k = Math.min(1, burstAge / duration);
+      grenadeBurst3D.scale.setScalar(.6 + k*9);
+      grenadeBurst3D.material.opacity = Math.max(0, .9*(1-k));
+      if (k >= 1) {
+        scene3D.remove(grenadeBurst3D);
+        grenadeBurst3D.geometry.dispose();
+        grenadeBurst3D.material.dispose();
+        grenadeBurst3D = null;
+      }
+    }
+    camera3D.position.x+=(laneWorldX(state.lane)*.22-camera3D.position.x)*.055;
+    camera3D.lookAt(laneWorldX(state.lane)*.12,1.1,-8);
+    if(WEATHERS[state.weatherIndex]==='Дождь'){
+      // Небольшие дождевые частицы через прозрачные линии.
+      if(!scene3D.userData.rain){const geo=new THREE.BufferGeometry();const arr=[];for(let i=0;i<160;i++)arr.push((Math.random()-.5)*35,Math.random()*18,-Math.random()*70);geo.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));const rain=new THREE.Points(geo,new THREE.PointsMaterial({color:0xb8dcff,size:.045,transparent:true,opacity:.6}));scene3D.add(rain);scene3D.userData.rain=rain;}
+      const a=scene3D.userData.rain.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-.24;if(y<0)y=17;a.setY(i,y);}a.needsUpdate=true;
+    } else if(scene3D.userData.rain){scene3D.remove(scene3D.userData.rain);scene3D.userData.rain=null;}
+    const aliveAnimals=new Set(state.animals);
+    for(const [animal,mesh] of animalMeshes3D){if(!aliveAnimals.has(animal)){scene3D.remove(mesh);animalMeshes3D.delete(animal);}}
+    for(const animal of state.animals){let mesh=animalMeshes3D.get(animal);if(!mesh){mesh=makeAnimal3D(animal);animalMeshes3D.set(animal,mesh);scene3D.add(mesh);}mesh.position.set(animal.x,.02,-16.5);mesh.rotation.y=Math.PI/2;}
+    renderer3D.render(scene3D,camera3D);
+  }
+  window.addEventListener('resize',()=>{if(renderer3D&&camera3D){camera3D.aspect=window.innerWidth/window.innerHeight;camera3D.updateProjectionMatrix();renderer3D.setSize(window.innerWidth,window.innerHeight);}});
+  function collectAnimalAtPointer(event){
+    if(state.paused||state.gameOver||!state.animals.length) return;
+    const rect=renderer3D?.domElement?.getBoundingClientRect(); if(!rect||!camera3D) return;
+    const mouse=new THREE.Vector2(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+    const ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera3D);
+    const hits=ray.intersectObjects([...animalMeshes3D.values()].flatMap(g=>g.children),true);
+    if(!hits.length)return;
+    let animal=hits[0].object.userData.animal; if(!animal){let p=hits[0].object.parent;while(p&&!animal){animal=p.userData.animal;p=p.parent;}}
+    if(!animal||animal.claimed)return; animal.claimed=true;
+    state.animals=state.animals.filter(a=>a!==animal);state.damageBoostUntil=performance.now()+5000;updateHUD();
+    showToast('⚡ БУСТ УРОНА +2 НА 5 СЕКУНД!');
+  }
+
+
+  const speedBtn = document.getElementById('speedBtn');
+  const speedLabel = document.getElementById('speedLabel');
+  speedBtn.addEventListener('click', () => {
+    state.speedMultiplier = state.speedMultiplier === 2 ? 1 : 2;
+    speedLabel.textContent = state.speedMultiplier === 2 ? 'X2' : 'X1';
+    speedBtn.style.background = state.speedMultiplier === 2
+      ? 'linear-gradient(145deg,#16a34a,#15803d)'
+      : 'linear-gradient(145deg,#2563eb,#1d4ed8)';
+    showToast(state.speedMultiplier === 2 ? '⏩ Ускорение X2 включено' : '▶ Обычная скорость');
+  });
+
+  function loop(now) {
+    if (document.hidden) { lastTime = now; requestAnimationFrame(loop); return; }
+    const realDt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    const dt = realDt * (state.speedMultiplier || 1);
+    update(dt);
+    if (threeReady) draw3D(); else draw();
+    requestAnimationFrame(loop);
+  }
+
+  // При каждом запуске сначала спрашиваем тип устройства; после выбора загружаем профиль по нику.
+  state.paused = true;
+  setupWave(1);
+  deviceModal.classList.add('active');
+
+  // Автосохранение прогресса отдельно для каждого ника.
+  setInterval(() => { saveProgress(); saveLocalBackupSnapshot(); }, 2000);
+  window.addEventListener('pagehide', saveProgress);
+  window.addEventListener('beforeunload', saveProgress);
+  init3D();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

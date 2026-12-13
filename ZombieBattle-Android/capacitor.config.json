@@ -1,0 +1,9 @@
+{
+  "appId": "com.zombiebattle.game",
+  "appName": "Zombie Battle",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
