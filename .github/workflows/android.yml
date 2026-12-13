@@ -1,52 +1,43 @@
-
 name: Build Zombie Battle APK
-
 on:
   workflow_dispatch:
   push:
     branches:
       - main
-
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Download project
         uses: actions/checkout@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
-
       - name: Install dependencies
         working-directory: ZombieBattle-Android
         run: npm install
-
       - name: Create Android project
         working-directory: ZombieBattle-Android
         run: npx cap add android
-
+      - name: Generate launcher icons
+        working-directory: ZombieBattle-Android
+        run: npx @capacitor/assets generate --android
       - name: Sync Capacitor
         working-directory: ZombieBattle-Android
         run: npx cap sync android
-
       - name: Build APK
         working-directory: ZombieBattle-Android/android
         run: chmod +x gradlew && ./gradlew assembleDebug
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
