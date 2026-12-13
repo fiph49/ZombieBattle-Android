@@ -20,7 +20,6 @@
  el('cloudLink').onclick=()=>run(async()=>{const c=creds(),cur=bridge.getCurrentProfile();if(!cur?.nick)throw Error('Сначала войди в игровой аккаунт.');const r=await db.auth.signInWithPassword(c);if(r.error)throw r.error;const nick=await upload(r.data.user);say('Готово! Ник '+nick+' привязан к облаку.');});
  el('cloudRestore').onclick=()=>run(async()=>{const c=creds(),r=await db.auth.signInWithPassword(c);if(r.error)throw r.error;const nick=await restore(r.data.user);say('Сохранение игрока '+nick+' загружено.');setTimeout(()=>box.classList.remove('active'),1000);});
  const menu=document.querySelector('.lobby-menu');if(menu){const b=document.createElement('button');b.type='button';b.textContent='☁️ ОБЛАЧНЫЙ АККАУНТ';b.style.background='linear-gradient(135deg,#0369a1,#1e40af)';b.onclick=()=>show('link');menu.appendChild(b);}
- const auth=document.querySelector('#nickModal .modal-card');if(auth){const b=document.createElement('button');b.type='button';b.className='buy-btn';b.textContent='☁️ ВОЙТИ ЧЕРЕЗ ОБЛАКО';b.style.cssText='width:100%;margin-top:10px;background:#2563eb';b.onclick=()=>show('restore');const submit=el('authSubmitBtn');submit.parentNode.insertBefore(b,submit.nextSibling);}
  async function submitLeaderboard(wave){
   const n=Math.floor(Number(wave));
   if(!Number.isFinite(n)||n<1||n>100)return;
