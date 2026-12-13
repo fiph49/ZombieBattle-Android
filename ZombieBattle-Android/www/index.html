@@ -2613,7 +2613,31 @@
   window.addEventListener('beforeunload', saveProgress);
   init3D();
   requestAnimationFrame(loop);
+  window.ZombieBattleBridge = {
+    getCurrentProfile() {
+      if (!playerNick) return null;
+      return { nick: playerNick, profile: getProfiles()[normalizeNick(playerNick)] || null };
+    },
+    applyCloudProfile(nick, profile) {
+      if (!nick || typeof profile !== 'object' || !profile) throw new Error('Некорректное облачное сохранение.');
+      const profiles = getProfiles();
+      profiles[normalizeNick(nick)] = profile;
+      localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(profiles));
+      localStorage.setItem(STORAGE_NICK_KEY, nick);
+      playerNick = nick;
+      if (!loadProgress(nick)) setupWave(1);
+      nickModal.classList.remove('active');
+      state.paused = true;
+      state.gameOver = false;
+      updateHUD();
+      openLobby();
+      saveProgress();
+    }
+  };
 })();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase-config.js"></script>
+<script src="./cloud.js"></script>
 </body>
 </html>
