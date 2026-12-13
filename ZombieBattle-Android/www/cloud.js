@@ -21,6 +21,27 @@
  el('cloudRestore').onclick=()=>run(async()=>{const c=creds(),r=await db.auth.signInWithPassword(c);if(r.error)throw r.error;const nick=await restore(r.data.user);say('Сохранение игрока '+nick+' загружено.');setTimeout(()=>box.classList.remove('active'),1000);});
  const menu=document.querySelector('.lobby-menu');if(menu){const b=document.createElement('button');b.type='button';b.textContent='☁️ ОБЛАЧНЫЙ АККАУНТ';b.style.background='linear-gradient(135deg,#0369a1,#1e40af)';b.onclick=()=>show('link');menu.appendChild(b);}
  const auth=document.querySelector('#nickModal .modal-card');if(auth){const b=document.createElement('button');b.type='button';b.className='buy-btn';b.textContent='☁️ ВОЙТИ ЧЕРЕЗ ОБЛАКО';b.style.cssText='width:100%;margin-top:10px;background:#2563eb';b.onclick=()=>show('restore');const submit=el('authSubmitBtn');submit.parentNode.insertBefore(b,submit.nextSibling);}
+ async function submitLeaderboard(wave){
+  const n=Math.floor(Number(wave));
+  if(!Number.isFinite(n)||n<1||n>100)return;
+  const session=await db.auth.getSession(),user=session.data?.session?.user;
+  if(!user)return;
+  const cur=bridge.getCurrentProfile();
+  if(!cur?.nick)return;
+  const profile=await db.from('profiles').select('nickname').eq('id',user.id).maybeSingle();
+  if(profile.error)throw profile.error;
+  if(!profile.data?.nickname||profile.data.nickname.toLocaleLowerCase()!==cur.nick.toLocaleLowerCase())return;
+  const result=await db.rpc('submit_leaderboard_result',{p_wave:n});
+  if(result.error)throw result.error;
+ }
+ async function getLeaderboard(){
+  const session=await db.auth.getSession();
+  if(!session.data?.session?.user)return [];
+  const result=await db.from('leaderboard').select('nickname,wave,score,updated_at').order('wave',{ascending:false}).order('score',{ascending:false}).order('updated_at',{ascending:true}).limit(50);
+  if(result.error)throw result.error;
+  return result.data||[];
+ }
+ window.ZombieBattleCloud={submitLeaderboard,getLeaderboard};
  async function autosave(){try{const s=await db.auth.getSession(),user=s.data?.session?.user;if(!user)return;const cur=bridge.getCurrentProfile();if(!cur?.nick||!cur.profile)return;const p=await db.from('profiles').select('nickname').eq('id',user.id).maybeSingle();if(p.error||!p.data?.nickname||p.data.nickname.toLowerCase()!==cur.nick.toLowerCase())return;await db.from('player_saves').upsert({user_id:user.id,game_data:cur.profile,updated_at:new Date().toISOString()},{onConflict:'user_id'});}catch(e){console.warn('Cloud autosave skipped',e);}}
  setInterval(autosave,15000);window.addEventListener('pagehide',autosave);
 })();
