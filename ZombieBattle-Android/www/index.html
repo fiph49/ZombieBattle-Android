@@ -928,6 +928,10 @@
       state.enemies = [];
       state.bullets = [];
       setupWave(state.wave);
+    } else if (state.spawnQueue <= 0 && state.enemies.length === 0 && state.pendingChestReward <= 0) {
+      // В старых/прерванных сохранениях могла остаться пустая очередь.
+      // Перезапускаем текущую волну, чтобы игрок не застревал без зомби.
+      setupWave(state.wave);
     }
     return true;
   }
@@ -2560,9 +2564,11 @@
       const mobileQuality = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || window.innerWidth < 760;
       renderer3D = new THREE.WebGLRenderer({ antialias: !mobileQuality, alpha: false, powerPreference: 'high-performance' });
       renderer3D.domElement.id = 'threeScene';
-      renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 0.8 : 1.5));
+      // На телефонах уменьшаем нагрузку на GPU, чтобы WebGL-контекст
+      // не терялся после нескольких секунд игры.
+      renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 0.65 : 1.5));
       renderer3D.setSize(window.innerWidth, window.innerHeight);
-      renderer3D.shadowMap.enabled = !mobileQuality;
+      renderer3D.shadowMap.enabled = false;
       renderer3D.shadowMap.type = THREE.PCFShadowMap;
       renderer3D.outputColorSpace = THREE.SRGBColorSpace;
       renderer3D.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2578,8 +2584,8 @@
       camera3D.lookAt(0,1,-8);
       scene3D.add(new THREE.HemisphereLight(0xc9e6ff,0x24351e,2.0));
       const sun = new THREE.DirectionalLight(0xffe6bd,2.6);
-      sun.position.set(-12,22,10); sun.castShadow = !mobileQuality;
-      sun.shadow.mapSize.set(mobileQuality ? 512 : 768, mobileQuality ? 512 : 768); sun.shadow.camera.left=-18; sun.shadow.camera.right=18; sun.shadow.camera.top=22; sun.shadow.camera.bottom=-22; sun.shadow.camera.near=1; sun.shadow.camera.far=55; sun.shadow.bias=-0.00025;
+      sun.position.set(-12,22,10); sun.castShadow = false;
+      sun.shadow.mapSize.set(mobileQuality ? 256 : 768, mobileQuality ? 256 : 768); sun.shadow.camera.left=-18; sun.shadow.camera.right=18; sun.shadow.camera.top=22; sun.shadow.camera.bottom=-22; sun.shadow.camera.near=1; sun.shadow.camera.far=55; sun.shadow.bias=-0.00025;
       scene3D.add(sun);
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat3D(0x294a2c));
       ground.rotation.x=-Math.PI/2; ground.position.set(0,-0.08,-38); ground.receiveShadow=true; scene3D.add(ground);
@@ -2743,15 +2749,25 @@
     const realDt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     const dt = realDt * (state.speedMultiplier || 1);
+    // Ошибка игровой логики не должна выключать 3D-рендерер.
     try {
       update(dt);
-      if (threeReady) draw3D(); else draw();
     } catch (err) {
-      console.error('Game frame failed; switching to 2D fallback.', err);
-      if (renderer3D) { try { renderer3D.dispose(); renderer3D.domElement.remove(); } catch (_) {} renderer3D = null; }
-      threeReady = false;
-      canvas.style.display = 'block';
-      try { draw(); } catch (fallbackError) { console.error('2D fallback failed.', fallbackError); }
+      console.error('Game update failed; keeping the current renderer.', err);
+    }
+    if (threeReady) {
+      try {
+        draw3D();
+      } catch (err) {
+        // Разовый сбой кадра не переводит игру в 2D навсегда.
+        console.error('Temporary 3D frame error; keeping 3D mode.', err);
+      }
+    } else {
+      try {
+        draw();
+      } catch (err) {
+        console.error('2D renderer error.', err);
+      }
     }
     requestAnimationFrame(loop);
   }
