@@ -1,0 +1,4 @@
+project_id = "pemervneneostflgsuqc"
+
+[functions.zombie-auth]
+verify_jwt = false
