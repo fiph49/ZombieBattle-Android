@@ -82,6 +82,28 @@
     return data.nickname;
   }
 
+  async function authenticate(mode, nickname, password) {
+    const action = mode === 'register' ? 'register' : 'login';
+    const result = await api(action, { nickname, password });
+    saveSession(result);
+    if (action === 'register') {
+      // Existing local progress for this nickname is loaded and uploaded, not overwritten.
+      bridge.enterLocalProfile(result.nickname);
+      await uploadCurrent();
+      return { message: 'Аккаунт создан! Старое локальное сохранение перенесено в облако.' };
+    }
+    try {
+      const restoredNick = await restoreCloud();
+      return { message: 'Вход выполнен! Облачное сохранение загружено.' };
+    } catch (error) {
+      if (!String(error.message || '').includes('пока пуст')) throw error;
+      // First login after a legacy/local-only account: preserve its local save and seed cloud storage.
+      bridge.enterLocalProfile(result.nickname);
+      await uploadCurrent();
+      return { message: 'Вход выполнен! Локальное сохранение сохранено в облако.' };
+    }
+  }
+
   el('cloudCreate').onclick = () => run(async () => {
     const c = credentials(true);
     const result = await api('register', { nickname: c.nickname, password: c.password });
@@ -124,7 +146,7 @@
     const result = await api('leaderboard_get');
     return result.rows || [];
   }
-  window.ZombieBattleCloud = { submitLeaderboard, getLeaderboard };
+  window.ZombieBattleCloud = { submitLeaderboard, getLeaderboard, authenticate };
 
   async function autosave() {
     try {
