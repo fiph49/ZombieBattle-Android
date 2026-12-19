@@ -2462,7 +2462,7 @@
   let grenadeMesh3D = null, grenadeBurst3D = null;
   const laneWorldX = lane => (lane - 1) * 2.45;
   const enemyWorldZ = z => -2 - z * 42;
-  const bulletWorldZ = z => -1 - z * 38;
+  // Пули и зомби должны использовать одну систему глубины, иначе в 3D\n  // они визуально проходят друг сквозь друга, хотя логика считает попадание.\n  const bulletWorldZ = z => enemyWorldZ(z);
 
   function mat3D(color, roughness=0.82, metalness=0) {
     return new THREE.MeshStandardMaterial({ color, roughness, metalness });
