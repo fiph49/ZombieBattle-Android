@@ -545,13 +545,13 @@
 <div class="modal-overlay" id="nickModal">
   <div class="modal-card center-banner">
     <h2>🪖 Zombie Battle</h2>
-    <p id="authDescription">Войди в аккаунт или зарегистрируй новый. Пароль — 4 цифры.</p>
+    <p id="authDescription">Войди или зарегистрируй аккаунт. Нужен игровой ник и пароль от 10 до 64 символов.</p>
     <div class="device-choice" style="margin:0 0 12px;">
       <button class="device-btn" id="authLoginTab" style="min-height:48px;">ВОЙТИ</button>
       <button class="device-btn" id="authRegisterTab" style="min-height:48px;background:linear-gradient(145deg,#059669,#047857);">РЕГИСТРАЦИЯ</button>
     </div>
     <input type="text" id="authNickInput" class="nick-input" placeholder="Игровой ник" maxlength="16" autocomplete="username">
-    <input type="password" id="authPassInput" class="nick-input" placeholder="Пароль из 4 цифр" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" autocomplete="current-password">
+    <input type="password" id="authPassInput" class="nick-input" placeholder="Пароль (10–64 символа)" maxlength="64" autocomplete="current-password">
     <button class="primary-btn" id="authSubmitBtn">ВОЙТИ И НАЧАТЬ</button>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
       <button class="buy-btn" id="exportSaveBtn" type="button">Скачать копию</button>
@@ -1398,8 +1398,8 @@
   function setAuthMode(mode) {
     authMode = mode;
     document.getElementById('authDescription').textContent = mode === 'login'
-      ? 'Войди в свой игровой аккаунт по нику и PIN-коду.'
-      : 'Придумай уникальный ник и PIN-код из четырёх цифр.';
+      ? 'Войди в свой игровой аккаунт по нику и паролю.'
+      : 'Придумай уникальный ник и пароль от 10 до 64 символов.';
     document.getElementById('authSubmitBtn').textContent = mode === 'login' ? 'ВОЙТИ И НАЧАТЬ' : 'ЗАРЕГИСТРИРОВАТЬСЯ';
     document.getElementById('authPassInput').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
   }
@@ -1433,30 +1433,29 @@
     } else { openLobby(); }
   }
 
-  document.getElementById('authSubmitBtn').addEventListener('click', () => {
+  document.getElementById('authSubmitBtn').addEventListener('click', async () => {
     const nick = document.getElementById('authNickInput').value.trim();
-    const pin = document.getElementById('authPassInput').value.trim();
-    if (!nick || nick.length > 16) { showToast('⚠️ Ник должен быть от 1 до 16 символов.'); return; }
-    if (!/^\d{4}$/.test(pin)) { showToast('⚠️ Пароль должен состоять ровно из 4 цифр.'); return; }
-    const key = normalizeNick(nick);
-    const accounts = getAccounts();
-    const profiles = getProfiles();
-    if (authMode === 'register') {
-      if (accounts[key]) { showToast('⛔ Такой ник уже зарегистрирован. Войди в аккаунт.'); return; }
-      // Старые локальные сохранения можно привязать к новому PIN, не теряя прогресс.
-      accounts[key] = { nick, pinHash: hashPin(pin, key), createdAt: Date.now() };
-      try { localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(accounts)); saveLocalBackupSnapshot(); }
-      catch (e) { showToast('⚠️ Не удалось создать аккаунт в хранилище браузера.'); return; }
-      enterGame(nick);
-      showToast('✅ Аккаунт создан! Прогресс будет сохранён по нику.');
-    } else {
-      const account = accounts[key];
-      if (!account || account.pinHash !== hashPin(pin, key)) {
-        showToast('⛔ Неверный ник или пароль.');
-        return;
-      }
-      enterGame(account.nick || nick);
-      showToast('✅ Вход выполнен!');
+    const password = document.getElementById('authPassInput').value;
+    if (!/^[a-zA-Zа-яА-ЯёЁ0-9_]{3,20}$/.test(nick)) {
+      showToast('⚠️ Ник: 3–20 символов, буквы, цифры и _.'); return;
+    }
+    if (password.length < 10 || password.length > 64) {
+      showToast('⚠️ Пароль должен содержать от 10 до 64 символов.'); return;
+    }
+    const button = document.getElementById('authSubmitBtn');
+    if (!window.ZombieBattleCloud?.authenticate) {
+      showToast('⚠️ Облачная авторизация ещё не загрузилась. Перезагрузи игру.'); return;
+    }
+    button.disabled = true;
+    button.textContent = 'ПОДОЖДИ...';
+    try {
+      const result = await window.ZombieBattleCloud.authenticate(authMode, nick, password);
+      showToast(result.message);
+    } catch (error) {
+      showToast('⚠️ ' + (error.message || 'Не удалось выполнить вход.'));
+    } finally {
+      button.disabled = false;
+      setAuthMode(authMode);
     }
   });
 
@@ -1467,33 +1466,10 @@
     document.body.classList.toggle('pc-mode', mode === 'pc');
     document.body.classList.toggle('mobile-mode', mode === 'mobile');
     deviceModal.classList.remove('active');
-    const rememberedNick = localStorage.getItem(STORAGE_NICK_KEY) || '';
-    const account = rememberedNick ? getAccounts()[normalizeNick(rememberedNick)] : null;
-    if (account && loadProgress(account.nick || rememberedNick)) {
-      playerNick = account.nick || rememberedNick;
-      updateHUD();
-      state.paused = true;
-      if (state.pendingChestReward > 0) {
-        document.getElementById('chestDesc').textContent = `Босс повержен! В сундуке оказалось ${state.pendingChestReward}$!`;
-        chestModal.classList.add('active');
-      } else if (state.waveCompleted) {
-        if (state.wave >= state.maxWaves) {
-          state.gameOver = true;
-          document.getElementById('endTitle').textContent = '🏆 ПОБЕДА!';
-          document.getElementById('endDesc').textContent = 'Ты прошёл все 100 волн и зачистил дорогу от зомби!';
-          endModal.classList.add('active');
-        } else {
-          waveModal.classList.add('active');
-          document.getElementById('waveTitle').textContent = `Волна ${state.wave} пройдена!`;
-          document.getElementById('waveDesc').textContent = `Награда за зомби сейчас: ${getZombieReward(state.wave + 1)}$. Можешь заглянуть в магазин перед боем.`;
-        }
-      } else { openLobby(); }
-    } else {
-      playerNick = '';
-      state.paused = true;
-      setAuthMode('login');
-      nickModal.classList.add('active');
-    }
+    playerNick = '';
+    state.paused = true;
+    setAuthMode('login');
+    nickModal.classList.add('active');
   }
   document.getElementById('choosePC').addEventListener('click', () => chooseDevice('pc'));
   document.getElementById('chooseMobile').addEventListener('click', () => chooseDevice('mobile'));
@@ -2840,6 +2816,11 @@
   init3D();
   requestAnimationFrame(loop);
   window.ZombieBattleBridge = {
+    enterLocalProfile(nick) {
+      if (!nick) throw new Error('Не указан игровой ник.');
+      enterGame(nick);
+      return this.getCurrentProfile();
+    },
     getCurrentProfile() {
       if (!playerNick) return null;
       return { nick: playerNick, profile: getProfiles()[normalizeNick(playerNick)] || null };
